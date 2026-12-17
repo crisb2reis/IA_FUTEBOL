@@ -21,15 +21,17 @@ segmentation:
   min_pitch_area_ratio: 0.15
 
 detection:
-  model_path: yolo11n.pt     # Default COCO weights; swap for custom football weights in weights/
-  imgsz: 640                 # Use configs/high_recall.yaml for 1280px recall on distant ball/players
+  model_path: weights/footballdetm2.pt
+  imgsz: 640
   person_conf: 0.30
   ball_conf: 0.15
   iou_threshold: 0.50
-  # Mapping for custom models vs default COCO (0=person, 32=sports ball)
+  # footballdetm2 classes: player, goalkeeper, referee, ball, other
   class_map:
     0: player
-    32: ball
+    1: goalkeeper
+    2: referee
+    3: ball
 
 tracking:
   tracker_type: botsort        # botsort (with camera GMC) | bytetrack

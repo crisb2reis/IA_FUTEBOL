@@ -36,8 +36,10 @@ pitchvision run \
 pitchvision process-file --input caminho/para/clipe.mp4
 ```
 
-### Pesos especializados (opcional)
-Por padrão o projeto usa `yolo11n.pt` (COCO) em `configs/default.yaml`. Para baixar pesos customizados de futebol (jogadores/goleiro/árbitro/bola ou keypoints de campo):
+### Modelo de detecção de futebol
+O perfil padrão usa `weights/footballdetm2.pt`. Esse checkpoint local não é incluído no Git; em outra máquina, coloque os pesos nessa pasta ou ajuste `detection.model_path` em `configs/default.yaml` para o caminho disponível.
+
+O modelo tem as classes `player`, `goalkeeper`, `referee`, `ball` e `other`; a configuração mapeia as quatro primeiras para os papéis usados no tracking e ignora `other`. Para baixar outros pesos customizados de futebol (ou pesos de keypoints do campo):
 ```bash
 pip install -e ".[weights]"
 python scripts/download_weights.py --hf-repo <org/repo> --filename best.pt

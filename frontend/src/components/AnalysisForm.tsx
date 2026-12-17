@@ -492,9 +492,9 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
                 onChange={() => setPreset("default")}
               />
               <label htmlFor={`${radioPrefix}-preset-default`} className={styles.radioLabel}>
-                <strong>Rápido (CPU • 640px • YOLO11n)</strong>
+                <strong>Rápido (640px • footballdetm2)</strong>
                 <span className={styles.radioDesc}>
-                  Ideal para testes rápidos e validação de lances em computador local.
+                  Modelo especializado em futebol para jogadores, goleiros, árbitros e bola.
                 </span>
               </label>
             </div>
