@@ -1,0 +1,72 @@
+# PitchVision MVP configuration (CPU-friendly defaults for local iteration)
+
+sport: football
+
+runtime:
+  device: auto               # auto | cpu | cuda
+  work_dir: data/runs
+
+ingestion:
+  max_height: 720
+  format_selector: "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]"
+
+segmentation:
+  scene_threshold: 27.0      # PySceneDetect ContentDetector threshold
+  min_segment_duration_s: 1.5
+  sample_fps: 2.0            # Frames/sec sampled per segment to classify wide-shot
+  min_grass_ratio: 0.30      # Minimum fraction of green pitch pixels for wide-shot
+  grass_hsv_lower: [30, 35, 35]
+  grass_hsv_upper: [90, 255, 255]
+  filter_outside_pitch: true
+  min_pitch_area_ratio: 0.15
+
+detection:
+  model_path: yolo11n.pt     # Default COCO weights; swap for custom football weights in weights/
+  imgsz: 640                 # Use configs/high_recall.yaml for 1280px recall on distant ball/players
+  person_conf: 0.30
+  ball_conf: 0.15
+  iou_threshold: 0.50
+  # Mapping for custom models vs default COCO (0=person, 32=sports ball)
+  class_map:
+    0: player
+    32: ball
+
+tracking:
+  tracker_type: botsort        # botsort (with camera GMC) | bytetrack
+  gmc_method: sparseOptFlow    # sparseOptFlow | orb | ecc | none
+  track_activation_threshold: 0.25
+  new_track_thresh: 0.35
+  lost_track_buffer: 75
+  minimum_matching_threshold: 0.80
+  min_track_frames: 10         # Minimum frames to count a track as a valid continuous trajectory
+  stitch_max_gap_frames: 25
+  stitch_max_dist_px: 110.0
+  stitch_max_lab_dist: 28.0
+  ball_max_interp_gap: 6       # Interpolate short ball detection drops (frames)
+  ball_max_jump_px_per_frame: 95.0
+
+teams:
+  min_torso_pixels: 25
+  torso_y_range: [0.20, 0.55]
+  torso_x_range: [0.25, 0.75]
+  min_samples_for_fit: 20
+  max_centroid_distance_lab: 38.0
+
+calibration:
+  mode: auto                 # auto | keypoints | manual_anchors | none
+  keypoints_model_path: null # Optional path to YOLO-pose pitch keypoints weights
+  keypoints_conf: 0.40
+  min_keypoints: 4
+  ransac_reproj_thresh_px: 12.0
+  ema_alpha: 0.35            # Temporal smoothing factor for homography matrix
+  manual_anchors: null       # Optional list of {pixel: [x, y], pitch_m: [X, Y]}
+
+export:
+  render_video: true
+  write_parquet: true
+  write_summary_json: true
+  minimap_width: 340
+  minimap_opacity: 0.88
+  show_uncalibrated_minimap: false
+  ball_trail_length: 15
+  ball_trail_max_jump_px: 160.0

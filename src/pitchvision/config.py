@@ -1,0 +1,138 @@
+"""Typed configuration loading and validation for PitchVision."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, Field
+
+
+class RuntimeConfig(BaseModel):
+    """Runtime execution options."""
+
+    device: Literal["auto", "cpu", "cuda"] = "auto"
+    work_dir: Path = Path("data/runs")
+
+
+class IngestionConfig(BaseModel):
+    """Video ingestion parameters for YouTube downloads."""
+
+    max_height: int = Field(default=720, ge=240, le=2160)
+    format_selector: str = (
+        "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]"
+        "/best[height<=720][ext=mp4]/best[height<=720]"
+    )
+
+
+class SegmentationConfig(BaseModel):
+    """Scene cut detection and wide-shot pitch filtering options."""
+
+    scene_threshold: float = Field(default=27.0, gt=0.0)
+    min_segment_duration_s: float = Field(default=1.5, ge=0.0)
+    sample_fps: float = Field(default=2.0, gt=0.0)
+    min_grass_ratio: float = Field(default=0.30, ge=0.0, le=1.0)
+    grass_hsv_lower: tuple[int, int, int] = (30, 35, 35)
+    grass_hsv_upper: tuple[int, int, int] = (90, 255, 255)
+    filter_outside_pitch: bool = True
+    min_pitch_area_ratio: float = Field(default=0.15, ge=0.05, le=0.9)
+
+
+class DetectionConfig(BaseModel):
+    """Object detection model and class mapping settings."""
+
+    model_path: str = "yolo11n.pt"
+    imgsz: int = Field(default=640, ge=320)
+    person_conf: float = Field(default=0.30, ge=0.01, le=1.0)
+    ball_conf: float = Field(default=0.15, ge=0.01, le=1.0)
+    iou_threshold: float = Field(default=0.50, ge=0.05, le=1.0)
+    class_map: dict[int, str] = Field(default_factory=lambda: {0: "player", 32: "ball"})
+
+
+class TrackingConfig(BaseModel):
+    """Multi-object tracking and ball interpolation settings."""
+
+    tracker_type: Literal["botsort", "bytetrack"] = "botsort"
+    gmc_method: Literal["sparseOptFlow", "orb", "ecc", "none"] = "sparseOptFlow"
+    track_activation_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
+    new_track_thresh: float = Field(default=0.35, ge=0.0, le=1.0)
+    lost_track_buffer: int = Field(default=75, ge=1)
+    minimum_matching_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
+    min_track_frames: int = Field(default=10, ge=1)
+    stitch_max_gap_frames: int = Field(default=25, ge=0)
+    stitch_max_dist_px: float = Field(default=110.0, ge=0.0)
+    stitch_max_lab_dist: float = Field(default=28.0, ge=0.0)
+    ball_max_interp_gap: int = Field(default=6, ge=0)
+    ball_max_jump_px_per_frame: float = Field(default=95.0, ge=0.0)
+
+
+class TeamsConfig(BaseModel):
+    """Jersey color clustering parameters."""
+
+    min_torso_pixels: int = Field(default=25, ge=1)
+    torso_y_range: tuple[float, float] = (0.20, 0.55)
+    torso_x_range: tuple[float, float] = (0.25, 0.75)
+    min_samples_for_fit: int = Field(default=20, ge=2)
+    max_centroid_distance_lab: float = Field(default=38.0, ge=0.0)
+
+
+class AnchorPointConfig(BaseModel):
+    """Manual pixel-to-pitch coordinate pair for calibration testing."""
+
+    pixel: tuple[float, float]
+    pitch_m: tuple[float, float]
+
+
+class CalibrationConfig(BaseModel):
+    """Field calibration and homography estimation parameters."""
+
+    mode: Literal["auto", "keypoints", "manual_anchors", "none"] = "auto"
+    keypoints_model_path: str | None = None
+    keypoints_conf: float = Field(default=0.40, ge=0.05, le=1.0)
+    min_keypoints: int = Field(default=4, ge=4)
+    ransac_reproj_thresh_px: float = Field(default=12.0, gt=0.0)
+    ema_alpha: float = Field(default=0.35, gt=0.0, le=1.0)
+    manual_anchors: list[AnchorPointConfig] | None = None
+
+
+class ExportConfig(BaseModel):
+    """Output rendering and structured export options."""
+
+    render_video: bool = True
+    write_parquet: bool = True
+    write_summary_json: bool = True
+    minimap_width: int = Field(default=340, ge=160)
+    minimap_opacity: float = Field(default=0.88, gt=0.0, le=1.0)
+    show_uncalibrated_minimap: bool = False
+    ball_trail_length: int = Field(default=15, ge=0)
+    ball_trail_max_jump_px: float = Field(default=160.0, ge=10.0)
+
+
+class AppConfig(BaseModel):
+    """Root PitchVision pipeline configuration."""
+
+    sport: Literal["football"] = "football"
+    runtime: RuntimeConfig = Field(default_factory=RuntimeConfig)
+    ingestion: IngestionConfig = Field(default_factory=IngestionConfig)
+    segmentation: SegmentationConfig = Field(default_factory=SegmentationConfig)
+    detection: DetectionConfig = Field(default_factory=DetectionConfig)
+    tracking: TrackingConfig = Field(default_factory=TrackingConfig)
+    teams: TeamsConfig = Field(default_factory=TeamsConfig)
+    calibration: CalibrationConfig = Field(default_factory=CalibrationConfig)
+    export: ExportConfig = Field(default_factory=ExportConfig)
+
+
+def load_config(path: str | Path | None = None) -> AppConfig:
+    """Load YAML configuration from disk or return defaults."""
+    if path is None:
+        default_path = Path("configs/default.yaml")
+        if default_path.exists():
+            path = default_path
+        else:
+            return AppConfig()
+
+    config_path = Path(path)
+    with config_path.open("r", encoding="utf-8") as handle:
+        raw = yaml.safe_load(handle) or {}
+    return AppConfig.model_validate(raw)

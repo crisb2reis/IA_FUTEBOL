@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pitchvision"
+version = "0.1.0"
+description = "Modular Computer Vision pipeline for team sports analytics starting with broadcast football."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24,<2.3",
+    "opencv-python-headless>=4.9",
+    "pandas>=2.1",
+    "pyarrow>=15.0",
+    "pydantic>=2.6",
+    "pyyaml>=6.0",
+    "scikit-learn>=1.4",
+    "scenedetect[opencv]>=0.6.4",
+    "supervision>=0.23.0",
+    "typer>=0.12.0",
+    "ultralytics>=8.3.0",
+    "yt-dlp>=2024.8.6",
+    "lap>=0.5.12",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.4",
+]
+weights = [
+    "huggingface-hub>=0.24",
+    "inference-sdk>=0.18",
+]
+api = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+pitchvision = "pitchvision.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

@@ -1,0 +1,71 @@
+# High-recall profile for better distant player & soccer ball detection (slower on CPU)
+
+sport: football
+
+runtime:
+  device: auto
+  work_dir: data/runs
+
+ingestion:
+  max_height: 720
+  format_selector: "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]"
+
+segmentation:
+  scene_threshold: 27.0
+  min_segment_duration_s: 1.5
+  sample_fps: 2.0
+  min_grass_ratio: 0.30
+  grass_hsv_lower: [30, 35, 35]
+  grass_hsv_upper: [90, 255, 255]
+  filter_outside_pitch: true
+  min_pitch_area_ratio: 0.15
+
+detection:
+  model_path: yolo11s.pt
+  imgsz: 1280
+  person_conf: 0.25
+  ball_conf: 0.12
+  iou_threshold: 0.50
+  class_map:
+    0: player
+    32: ball
+
+tracking:
+  tracker_type: botsort
+  gmc_method: sparseOptFlow
+  track_activation_threshold: 0.25
+  new_track_thresh: 0.35
+  lost_track_buffer: 75
+  minimum_matching_threshold: 0.80
+  min_track_frames: 10
+  stitch_max_gap_frames: 25
+  stitch_max_dist_px: 110.0
+  stitch_max_lab_dist: 28.0
+  ball_max_interp_gap: 8
+  ball_max_jump_px_per_frame: 95.0
+
+teams:
+  min_torso_pixels: 25
+  torso_y_range: [0.20, 0.55]
+  torso_x_range: [0.25, 0.75]
+  min_samples_for_fit: 20
+  max_centroid_distance_lab: 38.0
+
+calibration:
+  mode: auto
+  keypoints_model_path: null
+  keypoints_conf: 0.40
+  min_keypoints: 4
+  ransac_reproj_thresh_px: 12.0
+  ema_alpha: 0.35
+  manual_anchors: null
+
+export:
+  render_video: true
+  write_parquet: true
+  write_summary_json: true
+  minimap_width: 340
+  minimap_opacity: 0.88
+  show_uncalibrated_minimap: false
+  ball_trail_length: 15
+  ball_trail_max_jump_px: 160.0

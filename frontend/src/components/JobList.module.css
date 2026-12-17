@@ -1,0 +1,144 @@
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.25rem;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-end: 0.85rem;
+}
+
+.heading {
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.countBadge {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.empty {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  padding: 1rem 0.25rem;
+}
+
+.list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-block-size: 420px;
+  overflow-y: auto;
+  padding-inline-end: 0.15rem;
+}
+
+.item {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-page);
+  padding: 0.35rem;
+}
+
+.itemSelected {
+  border-color: var(--brand);
+  background: var(--bg-subtle);
+}
+
+.selectBtn {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: start;
+  font: inherit;
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.topRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.videoId {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}
+
+.statusActive {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.statusCompleted {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.statusFailed {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.metaRow {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.deleteBtn {
+  font: inherit;
+  font-size: 0.82rem;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  align-self: center;
+}
+
+.deleteBtn:hover:not(:disabled) {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.deleteBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
