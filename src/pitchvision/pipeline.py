@@ -360,6 +360,7 @@ class PitchVisionPipeline:
                 processed_frames=processed_wide_frames,
                 min_track_frames=self.cfg.tracking.min_track_frames,
                 analytics_config=self.cfg.analytics,
+                events_config=self.cfg.events,
             )
             summary["telemetry"] = telemetry.build_report(
                 processed_frames=processed_wide_frames,

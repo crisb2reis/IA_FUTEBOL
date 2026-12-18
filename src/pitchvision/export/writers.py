@@ -77,6 +77,7 @@ def compute_summary_metrics(
     processed_frames: int,
     min_track_frames: int = 10,
     analytics_config: Any | None = None,
+    events_config: Any | None = None,
 ) -> dict[str, Any]:
     """Compute high-level tactical & pipeline health metrics from track records."""
     if not records:
@@ -153,6 +154,10 @@ def compute_summary_metrics(
         from pitchvision.sports.metrics import compute_sports_analytics
 
         summary["analytics"] = compute_sports_analytics(df, config=analytics_config)
+    if events_config is not None and getattr(events_config, "enable_events", False):
+        from pitchvision.events.analytics import summarize_events
+
+        summary["events"] = summarize_events(df, config=events_config)
     return summary
 
 

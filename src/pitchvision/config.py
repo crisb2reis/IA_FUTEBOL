@@ -130,6 +130,18 @@ class AnalyticsConfig(BaseModel):
     xt_grid_shape: tuple[int, int] = (12, 8)
 
 
+class EventsConfig(BaseModel):
+    """Temporal event detection and experimental xG/xA settings."""
+
+    enable_events: bool = True
+    enable_experimental_xg_xa: bool = False
+    control_radius_m: float = Field(default=3.5, gt=0.2)
+    min_pass_dist_m: float = Field(default=4.0, gt=0.5)
+    max_pass_duration_s: float = Field(default=4.0, gt=0.2)
+    min_shot_speed_mps: float = Field(default=14.0, gt=2.0)
+    shot_cooldown_frames: int = Field(default=15, ge=1)
+
+
 class ExportConfig(BaseModel):
     """Output rendering and structured export options."""
 
@@ -155,6 +167,7 @@ class AppConfig(BaseModel):
     teams: TeamsConfig = Field(default_factory=TeamsConfig)
     calibration: CalibrationConfig = Field(default_factory=CalibrationConfig)
     analytics: AnalyticsConfig = Field(default_factory=AnalyticsConfig)
+    events: EventsConfig = Field(default_factory=EventsConfig)
     export: ExportConfig = Field(default_factory=ExportConfig)
 
 
