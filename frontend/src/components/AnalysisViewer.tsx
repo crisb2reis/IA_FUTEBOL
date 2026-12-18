@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { fetchJobTracks, resolveArtifactUrl } from "@/lib/api";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { TracksTable } from "./TracksTable";
+import { TacticalMinimap } from "./TacticalMinimap";
 import styles from "./AnalysisViewer.module.css";
 
 interface AnalysisViewerProps {
@@ -98,6 +99,9 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
   const currentIdx = stepIndex(job.status);
   const summary = job.summary;
   const possession = summary?.team_possession_proxy_pct;
+  const telemetry = summary?.telemetry;
+  const analytics = summary?.analytics;
+  const framingWarnings = summary?.framing_warnings ?? summary?.camera_gate?.warnings ?? [];
 
   return (
     <section className={styles.card} aria-labelledby={headingId}>
@@ -259,6 +263,66 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
               </div>
             </div>
           ) : null}
+
+          {framingWarnings.length > 0 ? (
+            <div className={styles.errorBox} role="note" style={{ marginBlockStart: "0.75rem" }}>
+              <strong>Avisos de enquadramento / câmera:</strong>
+              <ul style={{ margin: "0.35rem 0 0 1.2rem" }}>
+                {framingWarnings.map((warn, idx) => (
+                  <li key={idx}>{warn}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {analytics?.physical || analytics?.pitch_control || analytics?.expected_threat || telemetry ? (
+            <div className={styles.kpiGrid} style={{ marginBlockStart: "0.75rem" }}>
+              {analytics?.physical ? (
+                <div className={styles.kpiCard}>
+                  <div className={styles.kpiLabel}>Físico (estimado)</div>
+                  <div className={styles.kpiValue}>
+                    {analytics.physical.total_distance_m.toFixed(0)} m
+                  </div>
+                  <div className={styles.kpiSub}>
+                    Pico {analytics.physical.max_speed_mps.toFixed(1)} m/s • Acel.{" "}
+                    {analytics.physical.max_accel_mps2.toFixed(1)} m/s²
+                  </div>
+                </div>
+              ) : null}
+              {analytics?.pitch_control ? (
+                <div className={styles.kpiCard}>
+                  <div className={styles.kpiLabel}>Pitch Control</div>
+                  <div className={styles.kpiValue}>
+                    {analytics.pitch_control.team_0_pct.toFixed(1)}% /{" "}
+                    {analytics.pitch_control.team_1_pct.toFixed(1)}%
+                  </div>
+                  <div className={styles.kpiSub}>
+                    Disputado: {analytics.pitch_control.contested_pct.toFixed(1)}%
+                  </div>
+                </div>
+              ) : null}
+              {analytics?.expected_threat ? (
+                <div className={styles.kpiCard}>
+                  <div className={styles.kpiLabel}>xT Progressão</div>
+                  <div className={styles.kpiValue}>
+                    +{analytics.expected_threat.team_0.xt_positive_gain.toFixed(3)} / +
+                    {analytics.expected_threat.team_1.xt_positive_gain.toFixed(3)}
+                  </div>
+                  <div className={styles.kpiSub}>Modelo simplificado por zonas</div>
+                </div>
+              ) : null}
+              {telemetry ? (
+                <div className={styles.kpiCard}>
+                  <div className={styles.kpiLabel}>Performance</div>
+                  <div className={styles.kpiValue}>{telemetry.fps_effective.toFixed(1)} FPS</div>
+                  <div className={styles.kpiSub}>
+                    {telemetry.total_seconds.toFixed(1)}s • {telemetry.device}
+                    {telemetry.gpu?.available ? " (GPU)" : ""}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </>
       ) : null}
 
@@ -290,6 +354,10 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
         <div className={styles.errorBox} role="alert" style={{ marginBlockStart: "1rem" }}>
           {tracksError}
         </div>
+      ) : null}
+
+      {tracks.length > 0 || analytics?.pitch_control ? (
+        <TacticalMinimap tracks={tracks} pitchControl={analytics?.pitch_control} />
       ) : null}
 
       {tracks.length > 0 ? <TracksTable rows={tracks} /> : null}

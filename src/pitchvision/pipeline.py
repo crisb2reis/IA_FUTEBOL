@@ -36,6 +36,7 @@ from pitchvision.segmentation import (
 )
 from pitchvision.sports import FootballPitchSpec, SportSurfaceSpec
 from pitchvision.teams import TeamClassifier, extract_torso_lab_color, smooth_track_teams
+from pitchvision.telemetry import PipelineTelemetry
 from pitchvision.tracking import (
     FrameDetections,
     ObjectDetector,
@@ -121,16 +122,19 @@ class PitchVisionPipeline:
         out_dir = Path(output_dir or self.cfg.runtime.work_dir / in_path.stem)
         out_dir.mkdir(parents=True, exist_ok=True)
 
-        cap = cv2.VideoCapture(str(in_path))
-        if not cap.isOpened():
-            raise RuntimeError(f"Failed to open video: {in_path}")
-        fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
-        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        cap.release()
+        telemetry = PipelineTelemetry()
+        with telemetry.stage("ingestion"):
+            cap = cv2.VideoCapture(str(in_path))
+            if not cap.isOpened():
+                raise RuntimeError(f"Failed to open video: {in_path}")
+            fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
+            width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            cap.release()
 
-        segments = detect_wide_shots(in_path, self.cfg.segmentation)
-        wide_segments = [s for s in segments if s.is_wide_shot]
+        with telemetry.stage("segmentation"):
+            segments = detect_wide_shots(in_path, self.cfg.segmentation)
+            wide_segments = [s for s in segments if s.is_wide_shot]
         logger.info(
             "Detected %d shot segments (%d wide-shot segments)",
             len(segments),
@@ -148,6 +152,9 @@ class PitchVisionPipeline:
 
         cap = cv2.VideoCapture(str(in_path))
         next_track_id_offset = 0
+        import time as _time
+
+        tracking_t0 = _time.perf_counter()
         try:
             for seg in wide_segments:
                 tracker = SegmentTracker(
@@ -219,22 +226,24 @@ class PitchVisionPipeline:
                         next_track_id_offset = max(ent.track_id, next_track_id_offset)
         finally:
             cap.release()
+        telemetry.record_stage("tracking", _time.perf_counter() - tracking_t0)
 
         # Fit team classifier globally on outfield player samples, then smooth per (segment, track)
-        classifier = TeamClassifier(self.cfg.teams)
-        classifier.fit(lab_samples, bgr_samples, roles=role_samples)
+        with telemetry.stage("teams"):
+            classifier = TeamClassifier(self.cfg.teams)
+            classifier.fit(lab_samples, bgr_samples, roles=role_samples)
 
-        seg_track_votes: dict[int, list[tuple[int, int]]] = {}
-        for (f_idx, tid), lab_vec in torso_features.items():
-            seg_id = frame_segment_map[f_idx]
-            role = torso_roles.get((f_idx, tid))
-            team_id = classifier.predict_one(lab_vec, role=role)
-            seg_track_votes.setdefault(seg_id, []).append((tid, team_id))
+            seg_track_votes: dict[int, list[tuple[int, int]]] = {}
+            for (f_idx, tid), lab_vec in torso_features.items():
+                seg_id = frame_segment_map[f_idx]
+                role = torso_roles.get((f_idx, tid))
+                team_id = classifier.predict_one(lab_vec, role=role)
+                seg_track_votes.setdefault(seg_id, []).append((tid, team_id))
 
-        resolved_teams: dict[tuple[int, int], int] = {}
-        for seg_id, votes in seg_track_votes.items():
-            for tid, team_id in smooth_track_teams(votes).items():
-                resolved_teams[(seg_id, tid)] = team_id
+            resolved_teams: dict[tuple[int, int], int] = {}
+            for seg_id, votes in seg_track_votes.items():
+                for tid, team_id in smooth_track_teams(votes).items():
+                    resolved_teams[(seg_id, tid)] = team_id
 
         # Pass 2: Field calibration, 2D projection, structured records, and annotated MP4
         all_records: list[TrackRecord] = []
@@ -249,6 +258,7 @@ class PitchVisionPipeline:
 
         prev_seg_id: int | None = None
         processed_wide_frames = 0
+        calib_export_t0 = _time.perf_counter()
         try:
             f_idx = 0
             while True:
@@ -335,25 +345,31 @@ class PitchVisionPipeline:
             cap.release()
             if writer is not None:
                 writer.close()
+        telemetry.record_stage("calibration_export", _time.perf_counter() - calib_export_t0)
 
-        parquet_path = (
-            write_tracks_parquet(all_records, out_dir / "tracks.parquet")
-            if self.cfg.export.write_parquet
-            else None
-        )
-        summary = compute_summary_metrics(
-            records=all_records,
-            total_segments=len(segments),
-            wide_segments=len(wide_segments),
-            processed_frames=processed_wide_frames,
-            min_track_frames=self.cfg.tracking.min_track_frames,
-            analytics_config=self.cfg.analytics,
-        )
-        summary_path = (
-            write_summary_json(summary, out_dir / "summary.json")
-            if self.cfg.export.write_summary_json
-            else None
-        )
+        with telemetry.stage("export"):
+            parquet_path = (
+                write_tracks_parquet(all_records, out_dir / "tracks.parquet")
+                if self.cfg.export.write_parquet
+                else None
+            )
+            summary = compute_summary_metrics(
+                records=all_records,
+                total_segments=len(segments),
+                wide_segments=len(wide_segments),
+                processed_frames=processed_wide_frames,
+                min_track_frames=self.cfg.tracking.min_track_frames,
+                analytics_config=self.cfg.analytics,
+            )
+            summary["telemetry"] = telemetry.build_report(
+                processed_frames=processed_wide_frames,
+                device=self.device,
+            )
+            summary_path = (
+                write_summary_json(summary, out_dir / "summary.json")
+                if self.cfg.export.write_summary_json
+                else None
+            )
 
         return PipelineResult(
             input_video=in_path,
