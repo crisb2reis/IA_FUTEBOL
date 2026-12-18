@@ -11,6 +11,7 @@ from pitchvision.calibration.homography import (
     smooth_homography_matrix,
     solve_homography_ransac,
 )
+from pitchvision.calibration.lens import LensUndistorter
 from pitchvision.calibration.projection import (
     bbox_center_point,
     bbox_foot_point,
@@ -21,6 +22,7 @@ from pitchvision.calibration.projection import (
 __all__ = [
     "HomographyEstimate",
     "KeypointHomographyCalibrator",
+    "LensUndistorter",
     "ManualAnchorCalibrator",
     "NullCalibrator",
     "PitchCalibrator",

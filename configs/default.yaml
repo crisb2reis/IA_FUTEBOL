@@ -69,6 +69,15 @@ teams:
   lightness_weight: 0.7        # Weight for L relative to (a, b) during K-Means clustering
   exclude_non_outfield_from_fit: true # Keep goalkeepers/referees out of outfield centroids
 
+camera_gate:
+  mode: warn                 # warn (log + continue) | strict (abort on failure)
+  min_width: 1280
+  min_height: 720
+  min_fps: 24.0
+  min_px_per_m_athletes: 8.0
+  min_px_per_m_ball: 12.0
+  framing_source: auto       # auto | panoramic_fixed | tv_broadcast_cuts
+
 calibration:
   mode: auto                 # auto | keypoints | manual_anchors | none
   keypoints_model_path: null # Optional path to YOLO-pose pitch keypoints weights
@@ -80,6 +89,9 @@ calibration:
   max_homography_cond: 10000000.0 # Upper bound on matrix condition number to avoid degenerate H
   ema_alpha: 0.35            # Temporal smoothing factor for homography matrix (within same segment)
   max_cached_frames: 15      # Max consecutive frames reusing cached H during close-ups/partial angles
+  lens_camera_matrix: null   # Optional 3x3 intrinsic camera matrix for undistortion before homography
+  lens_dist_coeffs: null     # Optional OpenCV distortion coefficients [k1, k2, p1, p2, ...]
+  lens_alpha: 0.0
   manual_anchors: null       # Optional list of {pixel: [x, y], pitch_m: [X, Y]}
 
 analytics:

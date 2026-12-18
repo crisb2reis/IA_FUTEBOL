@@ -12,6 +12,7 @@ import numpy as np
 
 from pitchvision.calibration import (
     HomographyEstimate,
+    LensUndistorter,
     PitchCalibrator,
     bbox_center_point,
     bbox_foot_point,
@@ -27,7 +28,11 @@ from pitchvision.export import (
     write_summary_json,
     write_tracks_parquet,
 )
-from pitchvision.ingestion import download_youtube_clip
+from pitchvision.ingestion import (
+    classify_framing_warnings,
+    download_youtube_clip,
+    evaluate_video_gate,
+)
 from pitchvision.segmentation import (
     ShotSegment,
     build_pitch_mask,
@@ -131,6 +136,18 @@ class PitchVisionPipeline:
             width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
             height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
             cap.release()
+            gate_result = evaluate_video_gate(
+                width=width,
+                height=height,
+                fps=fps,
+                config=self.cfg.camera_gate,
+                pitch_length_m=self.surface.length_m,
+            )
+            undistorter = LensUndistorter(
+                camera_matrix=self.cfg.calibration.lens_camera_matrix,
+                dist_coeffs=self.cfg.calibration.lens_dist_coeffs,
+                alpha=self.cfg.calibration.lens_alpha,
+            )
 
         with telemetry.stage("segmentation"):
             segments = detect_wide_shots(in_path, self.cfg.segmentation)
@@ -283,7 +300,8 @@ class PitchVisionPipeline:
                     prev_seg_id = seg_id
 
                 processed_wide_frames += 1
-                h_est: HomographyEstimate = self.calibrator.estimate(frame)
+                calib_frame = undistorter.undistort_frame(frame)
+                h_est: HomographyEstimate = self.calibrator.estimate(calib_frame)
                 entities = frame_entities_by_idx.get(f_idx, [])
                 frame_records: list[TrackRecord] = []
 
@@ -362,6 +380,14 @@ class PitchVisionPipeline:
                 analytics_config=self.cfg.analytics,
                 events_config=self.cfg.events,
             )
+            _, framing_warnings = classify_framing_warnings(
+                total_segments=len(segments),
+                wide_segments=len(wide_segments),
+                gate_result=gate_result,
+                framing_source=self.cfg.camera_gate.framing_source,
+            )
+            summary["camera_gate"] = gate_result.to_dict()
+            summary["framing_warnings"] = framing_warnings
             summary["telemetry"] = telemetry.build_report(
                 processed_frames=processed_wide_frames,
                 device=self.device,

@@ -99,6 +99,18 @@ class AnchorPointConfig(BaseModel):
     pitch_m: tuple[float, float]
 
 
+class CameraGateConfig(BaseModel):
+    """Pre-validation thresholds for input video technical quality."""
+
+    mode: Literal["warn", "strict"] = "warn"
+    min_width: int = Field(default=1280, ge=160)
+    min_height: int = Field(default=720, ge=120)
+    min_fps: float = Field(default=24.0, gt=0.0)
+    min_px_per_m_athletes: float = Field(default=8.0, gt=0.0)
+    min_px_per_m_ball: float = Field(default=12.0, gt=0.0)
+    framing_source: Literal["auto", "panoramic_fixed", "tv_broadcast_cuts"] = "auto"
+
+
 class CalibrationConfig(BaseModel):
     """Field calibration and homography estimation parameters."""
 
@@ -112,6 +124,9 @@ class CalibrationConfig(BaseModel):
     max_homography_cond: float = Field(default=1e7, gt=1.0)
     ema_alpha: float = Field(default=0.35, gt=0.0, le=1.0)
     max_cached_frames: int = Field(default=15, ge=0)
+    lens_camera_matrix: list[list[float]] | None = None
+    lens_dist_coeffs: list[float] | None = None
+    lens_alpha: float = Field(default=0.0, ge=0.0, le=1.0)
     manual_anchors: list[AnchorPointConfig] | None = None
 
 
@@ -165,6 +180,7 @@ class AppConfig(BaseModel):
     detection: DetectionConfig = Field(default_factory=DetectionConfig)
     tracking: TrackingConfig = Field(default_factory=TrackingConfig)
     teams: TeamsConfig = Field(default_factory=TeamsConfig)
+    camera_gate: CameraGateConfig = Field(default_factory=CameraGateConfig)
     calibration: CalibrationConfig = Field(default_factory=CalibrationConfig)
     analytics: AnalyticsConfig = Field(default_factory=AnalyticsConfig)
     events: EventsConfig = Field(default_factory=EventsConfig)
