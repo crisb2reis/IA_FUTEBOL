@@ -3,10 +3,13 @@
 import numpy as np
 
 from pitchvision.config import TeamsConfig
-from pitchvision.teams.classifier import (
+from pitchvision.teams import (
+    NullJerseyNumberRecognizer,
     TeamClassifier,
     extract_torso_lab_color,
+    filter_torso_lab_pixels,
     smooth_track_teams,
+    smooth_track_teams_by_segment,
 )
 
 
@@ -87,3 +90,48 @@ def test_team_classifier_flags_distant_outlier_as_minus_one() -> None:
 
     # Assert
     assert pred_ref == -1
+
+
+def test_filter_torso_lab_pixels_removes_shadows_and_glare() -> None:
+    cfg = TeamsConfig(min_torso_pixels=4, shadow_l_min=25, glare_l_max=235, glare_chroma_max=10.0)
+    clean_red = np.tile(np.array([[130, 190, 160]], dtype=np.uint8), (6, 1))
+    shadows = np.tile(np.array([[5, 128, 128]], dtype=np.uint8), (4, 1))
+    glare = np.tile(np.array([[250, 128, 128]], dtype=np.uint8), (4, 1))
+    pixels = np.vstack([clean_red, shadows, glare])
+
+    filtered = filter_torso_lab_pixels(pixels, cfg)
+    assert len(filtered) == 6
+    assert int(np.median(filtered[:, 0])) == 130
+
+
+def test_fit_excludes_goalkeeper_and_referee_from_outfield_centroids() -> None:
+    cfg = TeamsConfig(min_samples_for_fit=6, exclude_non_outfield_from_fit=True, max_centroid_distance_lab=35.0)
+    classifier = TeamClassifier(cfg)
+
+    red = np.array([120.0, 195.0, 165.0], dtype=np.float32)
+    blue = np.array([115.0, 120.0, 75.0], dtype=np.float32)
+    neon_gk = np.array([210.0, 80.0, 210.0], dtype=np.float32)
+    black_ref = np.array([30.0, 128.0, 128.0], dtype=np.float32)
+
+    labs = [red, blue] * 4 + [neon_gk] * 4 + [black_ref] * 4
+    roles = ["player", "player"] * 4 + ["goalkeeper"] * 4 + ["referee"] * 4
+
+    assert classifier.fit(labs, roles=roles) is True
+    assert classifier.predict_one(red) != classifier.predict_one(blue)
+    assert classifier.predict_one(neon_gk, role="goalkeeper") == -1
+    assert classifier.predict_one(black_ref, role="referee") == -1
+
+
+def test_smooth_track_teams_by_segment_isolates_same_track_id() -> None:
+    preds = [
+        (0, 1, 0), (0, 1, 0), (0, 1, 1),
+        (1, 1, 1), (1, 1, 1),
+    ]
+    resolved = smooth_track_teams_by_segment(preds)
+    assert resolved[(0, 1)] == 0
+    assert resolved[(1, 1)] == 1
+
+    rec = NullJerseyNumberRecognizer()
+    out = rec.predict(np.zeros((20, 20, 3), dtype=np.uint8), (0.0, 0.0, 10.0, 10.0))
+    assert out.number is None
+    assert out.source == "disabled"

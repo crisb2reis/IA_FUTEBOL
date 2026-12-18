@@ -35,3 +35,41 @@ def project_point_to_surface(
     if not np.isfinite(x_m) or not np.isfinite(y_m):
         return None, None, False
     return x_m, y_m, surface.is_in_bounds(x_m, y_m)
+
+
+def compute_projection_error_m(
+    projected_pts_m: list[tuple[float, float]] | np.ndarray,
+    gt_pts_m: list[tuple[float, float]] | np.ndarray,
+) -> dict[str, float | int]:
+    """Compute Euclidean projection error statistics in meters against ground truth."""
+    proj = np.asarray(projected_pts_m, dtype=np.float64).reshape(-1, 2)
+    gt = np.asarray(gt_pts_m, dtype=np.float64).reshape(-1, 2)
+    if len(proj) != len(gt):
+        raise ValueError("projected_pts_m and gt_pts_m must have the same length")
+    if len(proj) == 0:
+        return {
+            "count": 0,
+            "mean_error_m": 0.0,
+            "median_error_m": 0.0,
+            "max_error_m": 0.0,
+            "rmse_m": 0.0,
+        }
+
+    valid = np.all(np.isfinite(proj), axis=1) & np.all(np.isfinite(gt), axis=1)
+    if not np.any(valid):
+        return {
+            "count": 0,
+            "mean_error_m": float("inf"),
+            "median_error_m": float("inf"),
+            "max_error_m": float("inf"),
+            "rmse_m": float("inf"),
+        }
+
+    errors = np.linalg.norm(proj[valid] - gt[valid], axis=1)
+    return {
+        "count": int(errors.size),
+        "mean_error_m": round(float(np.mean(errors)), 4),
+        "median_error_m": round(float(np.median(errors)), 4),
+        "max_error_m": round(float(np.max(errors)), 4),
+        "rmse_m": round(float(np.sqrt(np.mean(errors * errors))), 4),
+    }

@@ -118,5 +118,50 @@ def serve_cmd(
     uvicorn.run(api_app, host=host, port=port)
 
 
+@app.command("reprocess")
+def reprocess_cmd(
+    parquet_path: Annotated[
+        Path, typer.Option("--parquet", "-p", exists=True, help="Existing tracks.parquet file.")
+    ],
+    output_dir: Annotated[
+        Path | None, typer.Option("--output-dir", "-o", help="Revision output directory.")
+    ] = None,
+    config_path: Annotated[
+        Path | None, typer.Option("--config", "-c", help="Path to YAML config.")
+    ] = None,
+    overwrite: Annotated[
+        bool, typer.Option("--overwrite", help="Write outputs next to the source parquet.")
+    ] = False,
+    no_reports: Annotated[
+        bool, typer.Option("--no-reports", help="Skip CSV/PDF report generation.")
+    ] = False,
+) -> None:
+    """Recompute summary metrics, events, and reports from existing tracks.parquet."""
+    from pitchvision.export import reprocess_from_parquet
+
+    cfg = load_config(config_path)
+    result = reprocess_from_parquet(
+        parquet_path=parquet_path,
+        output_dir=output_dir,
+        config=cfg,
+        overwrite=overwrite,
+        export_reports=not no_reports,
+    )
+    typer.echo(json.dumps(result["artifacts"], indent=2, ensure_ascii=False))
+
+
+@app.command("matches")
+def matches_cmd(
+    work_dir: Annotated[
+        Path, typer.Option("--work-dir", help="Directory containing matches.db.")
+    ] = Path("data/runs"),
+) -> None:
+    """List persisted matches stored in the local SQLite repository."""
+    from pitchvision.export import MatchRepository
+
+    repo = MatchRepository(work_dir / "matches.db")
+    typer.echo(json.dumps([m.to_dict() for m in repo.list_matches()], indent=2, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     app()

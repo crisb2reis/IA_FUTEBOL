@@ -12,6 +12,7 @@ import numpy as np
 
 from pitchvision.calibration import (
     HomographyEstimate,
+    LensUndistorter,
     PitchCalibrator,
     bbox_center_point,
     bbox_foot_point,
@@ -27,7 +28,11 @@ from pitchvision.export import (
     write_summary_json,
     write_tracks_parquet,
 )
-from pitchvision.ingestion import download_youtube_clip
+from pitchvision.ingestion import (
+    classify_framing_warnings,
+    download_youtube_clip,
+    evaluate_video_gate,
+)
 from pitchvision.segmentation import (
     ShotSegment,
     build_pitch_mask,
@@ -36,6 +41,7 @@ from pitchvision.segmentation import (
 )
 from pitchvision.sports import FootballPitchSpec, SportSurfaceSpec
 from pitchvision.teams import TeamClassifier, extract_torso_lab_color, smooth_track_teams
+from pitchvision.telemetry import PipelineTelemetry
 from pitchvision.tracking import (
     FrameDetections,
     ObjectDetector,
@@ -121,16 +127,31 @@ class PitchVisionPipeline:
         out_dir = Path(output_dir or self.cfg.runtime.work_dir / in_path.stem)
         out_dir.mkdir(parents=True, exist_ok=True)
 
-        cap = cv2.VideoCapture(str(in_path))
-        if not cap.isOpened():
-            raise RuntimeError(f"Failed to open video: {in_path}")
-        fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
-        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        cap.release()
+        telemetry = PipelineTelemetry()
+        with telemetry.stage("ingestion"):
+            cap = cv2.VideoCapture(str(in_path))
+            if not cap.isOpened():
+                raise RuntimeError(f"Failed to open video: {in_path}")
+            fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
+            width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            cap.release()
+            gate_result = evaluate_video_gate(
+                width=width,
+                height=height,
+                fps=fps,
+                config=self.cfg.camera_gate,
+                pitch_length_m=self.surface.length_m,
+            )
+            undistorter = LensUndistorter(
+                camera_matrix=self.cfg.calibration.lens_camera_matrix,
+                dist_coeffs=self.cfg.calibration.lens_dist_coeffs,
+                alpha=self.cfg.calibration.lens_alpha,
+            )
 
-        segments = detect_wide_shots(in_path, self.cfg.segmentation)
-        wide_segments = [s for s in segments if s.is_wide_shot]
+        with telemetry.stage("segmentation"):
+            segments = detect_wide_shots(in_path, self.cfg.segmentation)
+            wide_segments = [s for s in segments if s.is_wide_shot]
         logger.info(
             "Detected %d shot segments (%d wide-shot segments)",
             len(segments),
@@ -142,16 +163,22 @@ class PitchVisionPipeline:
         frame_segment_map: dict[int, int] = {}
         lab_samples: list[np.ndarray] = []
         bgr_samples: list[np.ndarray] = []
+        role_samples: list[str] = []
         torso_features: dict[tuple[int, int], np.ndarray] = {}  # (frame_idx, track_id) -> lab
+        torso_roles: dict[tuple[int, int], str] = {}
 
         cap = cv2.VideoCapture(str(in_path))
         next_track_id_offset = 0
+        import time as _time
+
+        tracking_t0 = _time.perf_counter()
         try:
             for seg in wide_segments:
                 tracker = SegmentTracker(
                     fps=fps,
                     config=self.cfg.tracking,
                     id_offset=next_track_id_offset,
+                    device=self.device,
                 )
                 seg_frames_entities: list[list[TrackedEntity]] = []
                 seg_frame_indices: list[int] = []
@@ -182,15 +209,24 @@ class PitchVisionPipeline:
                                 lab_vec, bgr_vec = feat
                                 lab_samples.append(lab_vec)
                                 bgr_samples.append(bgr_vec)
+                                role_samples.append(ent.role)
                                 torso_features[(f_idx, ent.track_id)] = lab_vec
+                                torso_roles[(f_idx, ent.track_id)] = ent.role
 
+                seg_ids = [seg.segment_id] * len(seg_frames_entities)
                 filter_ball_outliers(
                     seg_frames_entities,
                     max_jump_px_per_frame=self.cfg.tracking.ball_max_jump_px_per_frame,
+                    isolated_min_conf=self.cfg.tracking.ball_isolated_min_conf,
+                    neighbor_window_frames=self.cfg.tracking.ball_outlier_window_frames,
+                    segment_ids=seg_ids,
                 )
                 interpolate_ball_tracks(
                     seg_frames_entities,
                     max_gap=self.cfg.tracking.ball_max_interp_gap,
+                    max_jump_px_per_frame=self.cfg.tracking.ball_max_jump_px_per_frame,
+                    max_total_dist_px=self.cfg.tracking.ball_max_interp_dist_px,
+                    segment_ids=seg_ids,
                 )
                 stitch_player_tracks(
                     seg_frames_entities,
@@ -199,6 +235,7 @@ class PitchVisionPipeline:
                     max_gap_frames=self.cfg.tracking.stitch_max_gap_frames,
                     max_dist_px=self.cfg.tracking.stitch_max_dist_px,
                     max_lab_dist=self.cfg.tracking.stitch_max_lab_dist,
+                    respect_role=self.cfg.tracking.stitch_respect_role,
                 )
                 for f_idx, ents in zip(seg_frame_indices, seg_frames_entities):
                     frame_entities_by_idx[f_idx] = ents
@@ -206,21 +243,24 @@ class PitchVisionPipeline:
                         next_track_id_offset = max(ent.track_id, next_track_id_offset)
         finally:
             cap.release()
+        telemetry.record_stage("tracking", _time.perf_counter() - tracking_t0)
 
-        # Fit team classifier globally across wide-shot samples, then smooth per (segment, track)
-        classifier = TeamClassifier(self.cfg.teams)
-        classifier.fit(lab_samples, bgr_samples)
+        # Fit team classifier globally on outfield player samples, then smooth per (segment, track)
+        with telemetry.stage("teams"):
+            classifier = TeamClassifier(self.cfg.teams)
+            classifier.fit(lab_samples, bgr_samples, roles=role_samples)
 
-        seg_track_votes: dict[int, list[tuple[int, int]]] = {}
-        for (f_idx, tid), lab_vec in torso_features.items():
-            seg_id = frame_segment_map[f_idx]
-            team_id = classifier.predict_one(lab_vec)
-            seg_track_votes.setdefault(seg_id, []).append((tid, team_id))
+            seg_track_votes: dict[int, list[tuple[int, int]]] = {}
+            for (f_idx, tid), lab_vec in torso_features.items():
+                seg_id = frame_segment_map[f_idx]
+                role = torso_roles.get((f_idx, tid))
+                team_id = classifier.predict_one(lab_vec, role=role)
+                seg_track_votes.setdefault(seg_id, []).append((tid, team_id))
 
-        resolved_teams: dict[tuple[int, int], int] = {}
-        for seg_id, votes in seg_track_votes.items():
-            for tid, team_id in smooth_track_teams(votes).items():
-                resolved_teams[(seg_id, tid)] = team_id
+            resolved_teams: dict[tuple[int, int], int] = {}
+            for seg_id, votes in seg_track_votes.items():
+                for tid, team_id in smooth_track_teams(votes).items():
+                    resolved_teams[(seg_id, tid)] = team_id
 
         # Pass 2: Field calibration, 2D projection, structured records, and annotated MP4
         all_records: list[TrackRecord] = []
@@ -235,6 +275,7 @@ class PitchVisionPipeline:
 
         prev_seg_id: int | None = None
         processed_wide_frames = 0
+        calib_export_t0 = _time.perf_counter()
         try:
             f_idx = 0
             while True:
@@ -259,7 +300,8 @@ class PitchVisionPipeline:
                     prev_seg_id = seg_id
 
                 processed_wide_frames += 1
-                h_est: HomographyEstimate = self.calibrator.estimate(frame)
+                calib_frame = undistorter.undistort_frame(frame)
+                h_est: HomographyEstimate = self.calibrator.estimate(calib_frame)
                 entities = frame_entities_by_idx.get(f_idx, [])
                 frame_records: list[TrackRecord] = []
 
@@ -321,24 +363,40 @@ class PitchVisionPipeline:
             cap.release()
             if writer is not None:
                 writer.close()
+        telemetry.record_stage("calibration_export", _time.perf_counter() - calib_export_t0)
 
-        parquet_path = (
-            write_tracks_parquet(all_records, out_dir / "tracks.parquet")
-            if self.cfg.export.write_parquet
-            else None
-        )
-        summary = compute_summary_metrics(
-            records=all_records,
-            total_segments=len(segments),
-            wide_segments=len(wide_segments),
-            processed_frames=processed_wide_frames,
-            min_track_frames=self.cfg.tracking.min_track_frames,
-        )
-        summary_path = (
-            write_summary_json(summary, out_dir / "summary.json")
-            if self.cfg.export.write_summary_json
-            else None
-        )
+        with telemetry.stage("export"):
+            parquet_path = (
+                write_tracks_parquet(all_records, out_dir / "tracks.parquet")
+                if self.cfg.export.write_parquet
+                else None
+            )
+            summary = compute_summary_metrics(
+                records=all_records,
+                total_segments=len(segments),
+                wide_segments=len(wide_segments),
+                processed_frames=processed_wide_frames,
+                min_track_frames=self.cfg.tracking.min_track_frames,
+                analytics_config=self.cfg.analytics,
+                events_config=self.cfg.events,
+            )
+            _, framing_warnings = classify_framing_warnings(
+                total_segments=len(segments),
+                wide_segments=len(wide_segments),
+                gate_result=gate_result,
+                framing_source=self.cfg.camera_gate.framing_source,
+            )
+            summary["camera_gate"] = gate_result.to_dict()
+            summary["framing_warnings"] = framing_warnings
+            summary["telemetry"] = telemetry.build_report(
+                processed_frames=processed_wide_frames,
+                device=self.device,
+            )
+            summary_path = (
+                write_summary_json(summary, out_dir / "summary.json")
+                if self.cfg.export.write_summary_json
+                else None
+            )
 
         return PipelineResult(
             input_video=in_path,

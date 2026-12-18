@@ -76,6 +76,8 @@ def compute_summary_metrics(
     wide_segments: int,
     processed_frames: int,
     min_track_frames: int = 10,
+    analytics_config: Any | None = None,
+    events_config: Any | None = None,
 ) -> dict[str, Any]:
     """Compute high-level tactical & pipeline health metrics from track records."""
     if not records:
@@ -128,7 +130,7 @@ def compute_summary_metrics(
 
     possession_proxy = _estimate_possession_proxy(player_df, ball_df)
 
-    return {
+    summary: dict[str, Any] = {
         "total_segments": int(total_segments),
         "wide_shot_segments": int(wide_segments),
         "processed_frames": int(processed_frames),
@@ -148,6 +150,15 @@ def compute_summary_metrics(
         "homography_valid_rate": round(h_rate, 4),
         "team_possession_proxy_pct": possession_proxy,
     }
+    if analytics_config is not None:
+        from pitchvision.sports.metrics import compute_sports_analytics
+
+        summary["analytics"] = compute_sports_analytics(df, config=analytics_config)
+    if events_config is not None and getattr(events_config, "enable_events", False):
+        from pitchvision.events.analytics import summarize_events
+
+        summary["events"] = summarize_events(df, config=events_config)
+    return summary
 
 
 def _estimate_possession_proxy(player_df: pd.DataFrame, ball_df: pd.DataFrame) -> dict[str, float] | None:

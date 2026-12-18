@@ -21,6 +21,105 @@ export interface PossessionProxy {
   team_1: number;
 }
 
+export interface TelemetrySummary {
+  device: string;
+  total_seconds: number;
+  processed_frames: number;
+  fps_effective: number;
+  stages_seconds: Record<string, number>;
+  cpu_memory?: {
+    cpu_count?: number;
+    cpu_percent?: number;
+    ram_rss_mb?: number;
+    max_rss_mb?: number;
+    collector?: string;
+  };
+  gpu?: {
+    available: boolean;
+    device_name?: string;
+    memory_allocated_mb?: number;
+    max_memory_allocated_mb?: number;
+  };
+}
+
+export interface PitchControlSummary {
+  frames_evaluated: number;
+  grid_shape: [number, number];
+  team_0_pct: number;
+  team_1_pct: number;
+  team_0_dominant_pct: number;
+  team_1_dominant_pct: number;
+  contested_pct: number;
+  team_0_grid: number[][];
+}
+
+export interface TeamShapeSummary {
+  frames_evaluated: number;
+  avg_length_m: number;
+  avg_width_m: number;
+  avg_compactness_area_m2: number;
+  centroid_x_m: number;
+  centroid_y_m: number;
+  thirds_pct: {
+    x_0_35: number;
+    x_35_70: number;
+    x_70_105: number;
+  };
+}
+
+export interface PhysicalMetricsSummary {
+  disclaimer?: string;
+  sprint_threshold_mps: number;
+  total_distance_m: number;
+  max_speed_mps: number;
+  max_accel_mps2: number;
+  team_distance_m: {
+    team_0: number;
+    team_1: number;
+  };
+}
+
+export interface ExpectedThreatSummary {
+  status: string;
+  team_0: {
+    frames_with_possession: number;
+    mean_xt: number;
+    max_xt: number;
+    xt_net_delta: number;
+    xt_positive_gain: number;
+    progression_steps: number;
+  };
+  team_1: {
+    frames_with_possession: number;
+    mean_xt: number;
+    max_xt: number;
+    xt_net_delta: number;
+    xt_positive_gain: number;
+    progression_steps: number;
+  };
+}
+
+export interface AnalyticsSummary {
+  physical?: PhysicalMetricsSummary;
+  pitch_control?: PitchControlSummary | null;
+  shape_and_zones?: {
+    team_0: TeamShapeSummary | null;
+    team_1: TeamShapeSummary | null;
+  };
+  expected_threat?: ExpectedThreatSummary | null;
+}
+
+export interface CameraGateSummary {
+  mode: "warn" | "strict";
+  passed: boolean;
+  width: number;
+  height: number;
+  fps: number;
+  estimated_px_per_m?: number;
+  framing_type?: string;
+  warnings: string[];
+}
+
 export interface JobSummary {
   total_segments: number;
   wide_shot_segments: number;
@@ -36,6 +135,10 @@ export interface JobSummary {
   ball_detection_rate: number;
   homography_valid_rate: number;
   team_possession_proxy_pct: PossessionProxy | null;
+  telemetry?: TelemetrySummary;
+  analytics?: AnalyticsSummary;
+  camera_gate?: CameraGateSummary;
+  framing_warnings?: string[];
 }
 
 export interface JobRecord {

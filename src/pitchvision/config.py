@@ -56,15 +56,25 @@ class TrackingConfig(BaseModel):
     tracker_type: Literal["botsort", "bytetrack"] = "botsort"
     gmc_method: Literal["sparseOptFlow", "orb", "ecc", "none"] = "sparseOptFlow"
     track_activation_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
+    track_low_thresh: float = Field(default=0.10, ge=0.0, le=1.0)
     new_track_thresh: float = Field(default=0.35, ge=0.0, le=1.0)
     lost_track_buffer: int = Field(default=75, ge=1)
     minimum_matching_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
+    fuse_score: bool = True
+    with_reid: bool = False
+    reid_model: str = "auto"
+    proximity_thresh: float = Field(default=0.50, ge=0.0, le=1.0)
+    appearance_thresh: float = Field(default=0.25, ge=0.0, le=1.0)
     min_track_frames: int = Field(default=10, ge=1)
     stitch_max_gap_frames: int = Field(default=25, ge=0)
     stitch_max_dist_px: float = Field(default=110.0, ge=0.0)
     stitch_max_lab_dist: float = Field(default=28.0, ge=0.0)
+    stitch_respect_role: bool = True
     ball_max_interp_gap: int = Field(default=6, ge=0)
     ball_max_jump_px_per_frame: float = Field(default=95.0, ge=0.0)
+    ball_max_interp_dist_px: float | None = Field(default=None, ge=0.0)
+    ball_isolated_min_conf: float = Field(default=0.45, ge=0.0, le=1.0)
+    ball_outlier_window_frames: int = Field(default=15, ge=1)
 
 
 class TeamsConfig(BaseModel):
@@ -75,6 +85,11 @@ class TeamsConfig(BaseModel):
     torso_x_range: tuple[float, float] = (0.25, 0.75)
     min_samples_for_fit: int = Field(default=20, ge=2)
     max_centroid_distance_lab: float = Field(default=38.0, ge=0.0)
+    shadow_l_min: int = Field(default=20, ge=0, le=255)
+    glare_l_max: int = Field(default=240, ge=0, le=255)
+    glare_chroma_max: float = Field(default=12.0, ge=0.0)
+    lightness_weight: float = Field(default=0.7, gt=0.0, le=2.0)
+    exclude_non_outfield_from_fit: bool = True
 
 
 class AnchorPointConfig(BaseModel):
@@ -82,6 +97,18 @@ class AnchorPointConfig(BaseModel):
 
     pixel: tuple[float, float]
     pitch_m: tuple[float, float]
+
+
+class CameraGateConfig(BaseModel):
+    """Pre-validation thresholds for input video technical quality."""
+
+    mode: Literal["warn", "strict"] = "warn"
+    min_width: int = Field(default=1280, ge=160)
+    min_height: int = Field(default=720, ge=120)
+    min_fps: float = Field(default=24.0, gt=0.0)
+    min_px_per_m_athletes: float = Field(default=8.0, gt=0.0)
+    min_px_per_m_ball: float = Field(default=12.0, gt=0.0)
+    framing_source: Literal["auto", "panoramic_fixed", "tv_broadcast_cuts"] = "auto"
 
 
 class CalibrationConfig(BaseModel):
@@ -92,8 +119,42 @@ class CalibrationConfig(BaseModel):
     keypoints_conf: float = Field(default=0.40, ge=0.05, le=1.0)
     min_keypoints: int = Field(default=4, ge=4)
     ransac_reproj_thresh_px: float = Field(default=12.0, gt=0.0)
+    max_reproj_error_px: float = Field(default=20.0, gt=0.0)
+    min_inlier_spread_px: float = Field(default=20.0, ge=0.0)
+    max_homography_cond: float = Field(default=1e7, gt=1.0)
     ema_alpha: float = Field(default=0.35, gt=0.0, le=1.0)
+    max_cached_frames: int = Field(default=15, ge=0)
+    lens_camera_matrix: list[list[float]] | None = None
+    lens_dist_coeffs: list[float] | None = None
+    lens_alpha: float = Field(default=0.0, ge=0.0, le=1.0)
     manual_anchors: list[AnchorPointConfig] | None = None
+
+
+class AnalyticsConfig(BaseModel):
+    """Physical and tactical sports metrics configuration."""
+
+    enable_physical_metrics: bool = True
+    enable_pitch_control: bool = True
+    enable_shape_metrics: bool = True
+    enable_xt_metrics: bool = True
+    sprint_threshold_mps: float = Field(default=7.0, gt=0.0)
+    max_speed_mps: float = Field(default=12.5, gt=1.0)
+    max_accel_mps2: float = Field(default=10.0, gt=0.5)
+    max_step_gap_s: float = Field(default=1.0, gt=0.05)
+    pitch_control_grid: tuple[int, int] = (16, 10)
+    xt_grid_shape: tuple[int, int] = (12, 8)
+
+
+class EventsConfig(BaseModel):
+    """Temporal event detection and experimental xG/xA settings."""
+
+    enable_events: bool = True
+    enable_experimental_xg_xa: bool = False
+    control_radius_m: float = Field(default=3.5, gt=0.2)
+    min_pass_dist_m: float = Field(default=4.0, gt=0.5)
+    max_pass_duration_s: float = Field(default=4.0, gt=0.2)
+    min_shot_speed_mps: float = Field(default=14.0, gt=2.0)
+    shot_cooldown_frames: int = Field(default=15, ge=1)
 
 
 class ExportConfig(BaseModel):
@@ -119,7 +180,10 @@ class AppConfig(BaseModel):
     detection: DetectionConfig = Field(default_factory=DetectionConfig)
     tracking: TrackingConfig = Field(default_factory=TrackingConfig)
     teams: TeamsConfig = Field(default_factory=TeamsConfig)
+    camera_gate: CameraGateConfig = Field(default_factory=CameraGateConfig)
     calibration: CalibrationConfig = Field(default_factory=CalibrationConfig)
+    analytics: AnalyticsConfig = Field(default_factory=AnalyticsConfig)
+    events: EventsConfig = Field(default_factory=EventsConfig)
     export: ExportConfig = Field(default_factory=ExportConfig)
 
 
