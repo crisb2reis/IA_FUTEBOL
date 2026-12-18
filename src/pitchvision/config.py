@@ -102,7 +102,11 @@ class CalibrationConfig(BaseModel):
     keypoints_conf: float = Field(default=0.40, ge=0.05, le=1.0)
     min_keypoints: int = Field(default=4, ge=4)
     ransac_reproj_thresh_px: float = Field(default=12.0, gt=0.0)
+    max_reproj_error_px: float = Field(default=20.0, gt=0.0)
+    min_inlier_spread_px: float = Field(default=20.0, ge=0.0)
+    max_homography_cond: float = Field(default=1e7, gt=1.0)
     ema_alpha: float = Field(default=0.35, gt=0.0, le=1.0)
+    max_cached_frames: int = Field(default=15, ge=0)
     manual_anchors: list[AnchorPointConfig] | None = None
 
 
