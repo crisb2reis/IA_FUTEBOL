@@ -69,15 +69,3 @@ Acesse `http://localhost:3000` para colar links do YouTube, definir o trecho e a
 ```bash
 pytest -v tests/
 ```
-
-## Benchmark de Tracking e Detecção
-
-Avalie `tracks.parquet` (ou MOT `.txt`) contra *ground truth* MOTChallenge ou YOLO (calcula `HOTA`, `AssA`, `IDF1`, `MOTA`, `IDSW`, `Precision`, `Recall`, `mAP@50` e `mAP@50-95`):
-
-```bash
-python scripts/benchmark_tracking.py \
-  --pred-parquet data/runs/seu_clipe/tracks.parquet \
-  --gt-mot caminho/para/gt.txt \
-  --frame-offset 1 \
-  --output-json data/runs/seu_clipe/benchmark.json
-```

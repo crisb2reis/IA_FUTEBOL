@@ -34,28 +34,18 @@ detection:
     3: ball
 
 tracking:
-  tracker_type: botsort        # botsort (with camera GMC / optional ReID) | bytetrack
-  gmc_method: sparseOptFlow    # sparseOptFlow | orb | ecc | none (used by botsort)
+  tracker_type: botsort        # botsort (with camera GMC) | bytetrack
+  gmc_method: sparseOptFlow    # sparseOptFlow | orb | ecc | none
   track_activation_threshold: 0.25
-  track_low_thresh: 0.10       # Low-confidence second-stage association threshold
   new_track_thresh: 0.35
   lost_track_buffer: 75
   minimum_matching_threshold: 0.80
-  fuse_score: true             # Fuse detection score into IoU cost matrix
-  with_reid: false             # Enable BoT-SORT appearance ReID (heavier on CPU)
-  reid_model: auto             # ReID encoder weights when with_reid=true
-  proximity_thresh: 0.50       # BoT-SORT ReID IoU gating threshold
-  appearance_thresh: 0.25      # BoT-SORT ReID cosine distance threshold
   min_track_frames: 10         # Minimum frames to count a track as a valid continuous trajectory
   stitch_max_gap_frames: 25
   stitch_max_dist_px: 110.0
   stitch_max_lab_dist: 28.0
-  stitch_respect_role: true    # Prevent merging tracks across distinct roles (player/goalkeeper/referee)
-  ball_max_interp_gap: 6       # Max missing frames allowed for ball interpolation within a segment
-  ball_max_jump_px_per_frame: 95.0 # Max ball speed (px/frame) for outlier check and interpolation
-  ball_max_interp_dist_px: null # Optional hard cap on total displacement (px) across an interpolated gap
-  ball_isolated_min_conf: 0.45 # Min confidence to keep an isolated ball detection far from neighbors
-  ball_outlier_window_frames: 15 # Temporal neighborhood (frames) for ball outlier consistency check
+  ball_max_interp_gap: 6       # Interpolate short ball detection drops (frames)
+  ball_max_jump_px_per_frame: 95.0
 
 teams:
   min_torso_pixels: 25
@@ -63,20 +53,6 @@ teams:
   torso_x_range: [0.25, 0.75]
   min_samples_for_fit: 20
   max_centroid_distance_lab: 38.0
-  shadow_l_min: 20             # Drop very dark shadow pixels in CIELAB L channel (0-255)
-  glare_l_max: 240             # Drop blown-out floodlight highlights when chroma is low
-  glare_chroma_max: 12.0       # Max distance from neutral (a=128, b=128) treated as glare
-  lightness_weight: 0.7        # Weight for L relative to (a, b) during K-Means clustering
-  exclude_non_outfield_from_fit: true # Keep goalkeepers/referees out of outfield centroids
-
-camera_gate:
-  mode: warn                 # warn (log + continue) | strict (abort on failure)
-  min_width: 1280
-  min_height: 720
-  min_fps: 24.0
-  min_px_per_m_athletes: 8.0
-  min_px_per_m_ball: 12.0
-  framing_source: auto       # auto | panoramic_fixed | tv_broadcast_cuts
 
 calibration:
   mode: auto                 # auto | keypoints | manual_anchors | none
@@ -84,36 +60,8 @@ calibration:
   keypoints_conf: 0.40
   min_keypoints: 4
   ransac_reproj_thresh_px: 12.0
-  max_reproj_error_px: 20.0  # Reject homographies with mean inlier reprojection error above this
-  min_inlier_spread_px: 20.0 # Reject collinear/clustered keypoints on partial shots
-  max_homography_cond: 10000000.0 # Upper bound on matrix condition number to avoid degenerate H
-  ema_alpha: 0.35            # Temporal smoothing factor for homography matrix (within same segment)
-  max_cached_frames: 15      # Max consecutive frames reusing cached H during close-ups/partial angles
-  lens_camera_matrix: null   # Optional 3x3 intrinsic camera matrix for undistortion before homography
-  lens_dist_coeffs: null     # Optional OpenCV distortion coefficients [k1, k2, p1, p2, ...]
-  lens_alpha: 0.0
+  ema_alpha: 0.35            # Temporal smoothing factor for homography matrix
   manual_anchors: null       # Optional list of {pixel: [x, y], pitch_m: [X, Y]}
-
-analytics:
-  enable_physical_metrics: true
-  enable_pitch_control: true
-  enable_shape_metrics: true
-  enable_xt_metrics: true
-  sprint_threshold_mps: 7.0
-  max_speed_mps: 12.5          # Reject implausible tracking/homography spikes above this speed
-  max_accel_mps2: 10.0
-  max_step_gap_s: 1.0
-  pitch_control_grid: [16, 10]
-  xt_grid_shape: [12, 8]
-
-events:
-  enable_events: true
-  enable_experimental_xg_xa: false  # Explicitly experimental PoC xG/xA estimator
-  control_radius_m: 3.5
-  min_pass_dist_m: 4.0
-  max_pass_duration_s: 4.0
-  min_shot_speed_mps: 14.0
-  shot_cooldown_frames: 15
 
 export:
   render_video: true
