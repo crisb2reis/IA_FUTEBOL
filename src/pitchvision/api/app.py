@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from pydantic import BaseModel, Field
 
 from pitchvision.api.jobs import JobManager, JobRunner, summarize_tracks_parquet
 from pitchvision.api.schemas import (
@@ -18,13 +20,32 @@ from pitchvision.api.schemas import (
     JobRecord,
     TracksSummaryResponse,
 )
+from pitchvision.export import (
+    MatchRepository,
+    export_metrics_csv,
+    export_summary_pdf,
+    reprocess_from_parquet,
+)
 
 _ALLOWED_DOWNLOAD_FILES = {
     "annotated.mp4": "video/mp4",
     "source_clip.mp4": "video/mp4",
     "summary.json": "application/json",
     "tracks.parquet": "application/vnd.apache.parquet",
+    "report.csv": "text/csv",
+    "report.pdf": "application/pdf",
 }
+
+
+class RegisterMatchRequest(BaseModel):
+    match_id: str = Field(..., min_length=1, max_length=120)
+    name: str = Field(..., min_length=1, max_length=200)
+    source: str = Field(..., min_length=1, max_length=500)
+    status: str = "registered"
+    model_path: str | None = None
+    config_version: str = "1"
+    params: dict[str, Any] = Field(default_factory=dict)
+    artifacts: dict[str, str] = Field(default_factory=dict)
 
 
 def _iter_file_range(path: Path, start: int, end: int, chunk_size: int = 262_144) -> Iterator[bytes]:
@@ -110,7 +131,9 @@ def create_app(
     )
 
     manager = JobManager(work_dir=work_dir, job_runner=job_runner)
+    match_repo = MatchRepository(manager.work_dir / "matches.db")
     app.state.job_manager = manager
+    app.state.match_repository = match_repo
 
     @app.get("/api/health")
     def health() -> dict[str, object]:
@@ -178,5 +201,68 @@ def create_app(
         if file_path is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Arquivo não encontrado.")
         return FileResponse(file_path, media_type=media_type, filename=f"{job_id}-{filename}")
+
+    @app.get("/api/jobs/{job_id}/report.csv")
+    def download_job_report_csv(job_id: str) -> FileResponse:
+        summary_path = manager.get_job_file(job_id, "summary.json")
+        if summary_path is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resumo não disponível.")
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        parquet_path = manager.get_job_file(job_id, "tracks.parquet")
+        csv_path = export_metrics_csv(summary, summary_path.parent / "report.csv", tracks_parquet_path=parquet_path)
+        return FileResponse(csv_path, media_type="text/csv", filename=f"{job_id}-report.csv")
+
+    @app.get("/api/jobs/{job_id}/report.pdf")
+    def download_job_report_pdf(job_id: str) -> FileResponse:
+        summary_path = manager.get_job_file(job_id, "summary.json")
+        if summary_path is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resumo não disponível.")
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        pdf_path = export_summary_pdf(
+            summary,
+            summary_path.parent / "report.pdf",
+            match_meta={"job_id": job_id},
+        )
+        return FileResponse(pdf_path, media_type="application/pdf", filename=f"{job_id}-report.pdf")
+
+    @app.post("/api/matches", status_code=status.HTTP_201_CREATED)
+    def register_match(payload: RegisterMatchRequest) -> dict[str, Any]:
+        rec = match_repo.register_match(
+            match_id=payload.match_id,
+            name=payload.name,
+            source=payload.source,
+            status=payload.status,
+            model_path=payload.model_path,
+            config_version=payload.config_version,
+            params=payload.params,
+            artifacts=payload.artifacts,
+        )
+        return rec.to_dict()
+
+    @app.get("/api/matches")
+    def list_matches() -> list[dict[str, Any]]:
+        return [m.to_dict() for m in match_repo.list_matches()]
+
+    @app.get("/api/matches/{match_id}")
+    def get_match(match_id: str) -> dict[str, Any]:
+        rec = match_repo.get_match(match_id)
+        if rec is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Partida não encontrada.")
+        return rec.to_dict()
+
+    @app.post("/api/matches/{match_id}/reprocess")
+    def reprocess_match(match_id: str) -> dict[str, Any]:
+        rec = match_repo.get_match(match_id)
+        if rec is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Partida não encontrada.")
+        pq_str = rec.artifacts.get("tracks_parquet")
+        if not pq_str or not Path(pq_str).exists():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Arquivo tracks.parquet não encontrado para reprocessamento.",
+            )
+        result = reprocess_from_parquet(pq_str, overwrite=False, export_reports=True)
+        match_repo.update_match(match_id, status="reprocessed", artifacts=result["artifacts"])
+        return result
 
     return app
