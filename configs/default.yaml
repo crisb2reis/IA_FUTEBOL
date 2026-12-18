@@ -63,6 +63,11 @@ teams:
   torso_x_range: [0.25, 0.75]
   min_samples_for_fit: 20
   max_centroid_distance_lab: 38.0
+  shadow_l_min: 20             # Drop very dark shadow pixels in CIELAB L channel (0-255)
+  glare_l_max: 240             # Drop blown-out floodlight highlights when chroma is low
+  glare_chroma_max: 12.0       # Max distance from neutral (a=128, b=128) treated as glare
+  lightness_weight: 0.7        # Weight for L relative to (a, b) during K-Means clustering
+  exclude_non_outfield_from_fit: true # Keep goalkeepers/referees out of outfield centroids
 
 calibration:
   mode: auto                 # auto | keypoints | manual_anchors | none

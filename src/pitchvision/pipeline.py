@@ -142,7 +142,9 @@ class PitchVisionPipeline:
         frame_segment_map: dict[int, int] = {}
         lab_samples: list[np.ndarray] = []
         bgr_samples: list[np.ndarray] = []
+        role_samples: list[str] = []
         torso_features: dict[tuple[int, int], np.ndarray] = {}  # (frame_idx, track_id) -> lab
+        torso_roles: dict[tuple[int, int], str] = {}
 
         cap = cv2.VideoCapture(str(in_path))
         next_track_id_offset = 0
@@ -183,7 +185,9 @@ class PitchVisionPipeline:
                                 lab_vec, bgr_vec = feat
                                 lab_samples.append(lab_vec)
                                 bgr_samples.append(bgr_vec)
+                                role_samples.append(ent.role)
                                 torso_features[(f_idx, ent.track_id)] = lab_vec
+                                torso_roles[(f_idx, ent.track_id)] = ent.role
 
                 seg_ids = [seg.segment_id] * len(seg_frames_entities)
                 filter_ball_outliers(
@@ -216,14 +220,15 @@ class PitchVisionPipeline:
         finally:
             cap.release()
 
-        # Fit team classifier globally across wide-shot samples, then smooth per (segment, track)
+        # Fit team classifier globally on outfield player samples, then smooth per (segment, track)
         classifier = TeamClassifier(self.cfg.teams)
-        classifier.fit(lab_samples, bgr_samples)
+        classifier.fit(lab_samples, bgr_samples, roles=role_samples)
 
         seg_track_votes: dict[int, list[tuple[int, int]]] = {}
         for (f_idx, tid), lab_vec in torso_features.items():
             seg_id = frame_segment_map[f_idx]
-            team_id = classifier.predict_one(lab_vec)
+            role = torso_roles.get((f_idx, tid))
+            team_id = classifier.predict_one(lab_vec, role=role)
             seg_track_votes.setdefault(seg_id, []).append((tid, team_id))
 
         resolved_teams: dict[tuple[int, int], int] = {}

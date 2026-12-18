@@ -85,6 +85,11 @@ class TeamsConfig(BaseModel):
     torso_x_range: tuple[float, float] = (0.25, 0.75)
     min_samples_for_fit: int = Field(default=20, ge=2)
     max_centroid_distance_lab: float = Field(default=38.0, ge=0.0)
+    shadow_l_min: int = Field(default=20, ge=0, le=255)
+    glare_l_max: int = Field(default=240, ge=0, le=255)
+    glare_chroma_max: float = Field(default=12.0, ge=0.0)
+    lightness_weight: float = Field(default=0.7, gt=0.0, le=2.0)
+    exclude_non_outfield_from_fit: bool = True
 
 
 class AnchorPointConfig(BaseModel):
