@@ -56,15 +56,25 @@ class TrackingConfig(BaseModel):
     tracker_type: Literal["botsort", "bytetrack"] = "botsort"
     gmc_method: Literal["sparseOptFlow", "orb", "ecc", "none"] = "sparseOptFlow"
     track_activation_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
+    track_low_thresh: float = Field(default=0.10, ge=0.0, le=1.0)
     new_track_thresh: float = Field(default=0.35, ge=0.0, le=1.0)
     lost_track_buffer: int = Field(default=75, ge=1)
     minimum_matching_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
+    fuse_score: bool = True
+    with_reid: bool = False
+    reid_model: str = "auto"
+    proximity_thresh: float = Field(default=0.50, ge=0.0, le=1.0)
+    appearance_thresh: float = Field(default=0.25, ge=0.0, le=1.0)
     min_track_frames: int = Field(default=10, ge=1)
     stitch_max_gap_frames: int = Field(default=25, ge=0)
     stitch_max_dist_px: float = Field(default=110.0, ge=0.0)
     stitch_max_lab_dist: float = Field(default=28.0, ge=0.0)
+    stitch_respect_role: bool = True
     ball_max_interp_gap: int = Field(default=6, ge=0)
     ball_max_jump_px_per_frame: float = Field(default=95.0, ge=0.0)
+    ball_max_interp_dist_px: float | None = Field(default=None, ge=0.0)
+    ball_isolated_min_conf: float = Field(default=0.45, ge=0.0, le=1.0)
+    ball_outlier_window_frames: int = Field(default=15, ge=1)
 
 
 class TeamsConfig(BaseModel):

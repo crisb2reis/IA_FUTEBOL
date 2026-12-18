@@ -133,3 +133,72 @@ def test_segment_tracker_botsort_applies_id_offset() -> None:
     ents = tracker.update(det, frame_bgr=frame)
     assert len(ents) == 1
     assert ents[0].track_id >= 101
+
+
+def test_segment_tracker_bytetrack_preserves_roles_and_isolates_segments() -> None:
+    # Arrange
+    cfg = TrackingConfig(tracker_type="bytetrack", with_reid=False)
+    frame = np.full((180, 320, 3), 80, dtype=np.uint8)
+    det = FrameDetections(
+        xyxy=np.array(
+            [
+                [40.0, 40.0, 70.0, 110.0],
+                [120.0, 40.0, 150.0, 110.0],
+                [200.0, 40.0, 230.0, 110.0],
+                [160.0, 90.0, 170.0, 100.0],
+            ],
+            dtype=np.float32,
+        ),
+        confidence=np.array([0.9, 0.88, 0.85, 0.75], dtype=np.float32),
+        class_id=np.array([0, 1, 2, 3], dtype=np.int32),
+        roles=["player", "goalkeeper", "referee", "ball"],
+    )
+
+    # Act: simulate two separate camera segments with offset IDs
+    seg0_tracker = SegmentTracker(fps=25.0, config=cfg, id_offset=0)
+    seg0_ents = seg0_tracker.update(det, frame_bgr=frame)
+    max_seg0_id = max(e.track_id for e in seg0_ents if e.role != "ball")
+
+    seg1_tracker = SegmentTracker(fps=25.0, config=cfg, id_offset=max_seg0_id)
+    seg1_ents = seg1_tracker.update(det, frame_bgr=frame)
+
+    # Assert: roles preserved, ball kept at track_id=-1, and no ID overlap across segments
+    assert {e.role for e in seg0_ents} == {"player", "goalkeeper", "referee", "ball"}
+    assert [e.track_id for e in seg0_ents if e.role == "ball"] == [-1]
+    assert [e.track_id for e in seg1_ents if e.role == "ball"] == [-1]
+    seg0_person_ids = {e.track_id for e in seg0_ents if e.role != "ball"}
+    seg1_person_ids = {e.track_id for e in seg1_ents if e.role != "ball"}
+    assert seg0_person_ids.isdisjoint(seg1_person_ids)
+
+
+def test_stitch_player_tracks_does_not_merge_goalkeeper_or_referee_with_player() -> None:
+    # Arrange
+    frame_indices = list(range(10))
+    frames_entities: list[list[TrackedEntity]] = [[] for _ in frame_indices]
+    for f in range(4):
+        frames_entities[f].append(
+            TrackedEntity(track_id=1, role="player", xyxy=(100.0, 100.0, 130.0, 190.0), confidence=0.9)
+        )
+    for f in range(6, 10):
+        frames_entities[f].append(
+            TrackedEntity(
+                track_id=2, role="goalkeeper", xyxy=(102.0, 100.0, 132.0, 190.0), confidence=0.9
+            )
+        )
+        frames_entities[f].append(
+            TrackedEntity(
+                track_id=3, role="referee", xyxy=(103.0, 100.0, 133.0, 190.0), confidence=0.9
+            )
+        )
+
+    # Act
+    remap = stitch_player_tracks(
+        frames_entities,
+        frame_indices,
+        max_gap_frames=10,
+        max_dist_px=80.0,
+        respect_role=True,
+    )
+
+    # Assert
+    assert remap == {}

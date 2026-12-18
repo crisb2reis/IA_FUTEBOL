@@ -34,18 +34,28 @@ detection:
     3: ball
 
 tracking:
-  tracker_type: botsort        # botsort (with camera GMC) | bytetrack
-  gmc_method: sparseOptFlow    # sparseOptFlow | orb | ecc | none
+  tracker_type: botsort        # botsort (with camera GMC / optional ReID) | bytetrack
+  gmc_method: sparseOptFlow    # sparseOptFlow | orb | ecc | none (used by botsort)
   track_activation_threshold: 0.25
+  track_low_thresh: 0.10       # Low-confidence second-stage association threshold
   new_track_thresh: 0.35
   lost_track_buffer: 75
   minimum_matching_threshold: 0.80
+  fuse_score: true             # Fuse detection score into IoU cost matrix
+  with_reid: false             # Enable BoT-SORT appearance ReID (heavier on CPU)
+  reid_model: auto             # ReID encoder weights when with_reid=true
+  proximity_thresh: 0.50       # BoT-SORT ReID IoU gating threshold
+  appearance_thresh: 0.25      # BoT-SORT ReID cosine distance threshold
   min_track_frames: 10         # Minimum frames to count a track as a valid continuous trajectory
   stitch_max_gap_frames: 25
   stitch_max_dist_px: 110.0
   stitch_max_lab_dist: 28.0
-  ball_max_interp_gap: 6       # Interpolate short ball detection drops (frames)
-  ball_max_jump_px_per_frame: 95.0
+  stitch_respect_role: true    # Prevent merging tracks across distinct roles (player/goalkeeper/referee)
+  ball_max_interp_gap: 6       # Max missing frames allowed for ball interpolation within a segment
+  ball_max_jump_px_per_frame: 95.0 # Max ball speed (px/frame) for outlier check and interpolation
+  ball_max_interp_dist_px: null # Optional hard cap on total displacement (px) across an interpolated gap
+  ball_isolated_min_conf: 0.45 # Min confidence to keep an isolated ball detection far from neighbors
+  ball_outlier_window_frames: 15 # Temporal neighborhood (frames) for ball outlier consistency check
 
 teams:
   min_torso_pixels: 25

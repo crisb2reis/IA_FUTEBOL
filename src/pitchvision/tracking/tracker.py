@@ -55,6 +55,7 @@ class SegmentTracker:
         fps: float = 25.0,
         config: TrackingConfig | None = None,
         id_offset: int = 0,
+        device: str | None = None,
     ) -> None:
         self.cfg = config or TrackingConfig()
         self.fps = max(1.0, float(fps))
@@ -63,15 +64,17 @@ class SegmentTracker:
         gmc_method = None if self.cfg.gmc_method == "none" else self.cfg.gmc_method
         tracker_args = SimpleNamespace(
             track_high_thresh=self.cfg.track_activation_threshold,
-            track_low_thresh=0.1,
+            track_low_thresh=self.cfg.track_low_thresh,
             new_track_thresh=max(self.cfg.track_activation_threshold, self.cfg.new_track_thresh),
             track_buffer=self.cfg.lost_track_buffer,
             match_thresh=self.cfg.minimum_matching_threshold,
-            fuse_score=True,
+            fuse_score=self.cfg.fuse_score,
             gmc_method=gmc_method,
-            proximity_thresh=0.5,
-            appearance_thresh=0.25,
-            with_reid=False,
+            proximity_thresh=self.cfg.proximity_thresh,
+            appearance_thresh=self.cfg.appearance_thresh,
+            with_reid=self.cfg.with_reid,
+            model=self.cfg.reid_model,
+            device=device,
         )
         if self.cfg.tracker_type == "botsort":
             self._tracker: BYTETracker = BOTSORT(tracker_args)
@@ -214,6 +217,7 @@ def stitch_player_tracks(
     max_gap_frames: int = 25,
     max_dist_px: float = 110.0,
     max_lab_dist: float = 28.0,
+    respect_role: bool = True,
 ) -> dict[int, int]:
     """Merge fragmented non-overlapping person tracks within a single shot segment.
 
@@ -235,7 +239,9 @@ def stitch_player_tracks(
             gap = right.start_idx - left.end_idx
             if gap < 1 or gap > max_gap_frames:
                 continue
-            if (left.role == "referee") != (right.role == "referee"):
+            if respect_role and left.role != right.role:
+                continue
+            if not respect_role and (left.role == "referee") != (right.role == "referee"):
                 continue
 
             predicted = left.end_pos + left.end_vel * min(gap, 10)
@@ -303,10 +309,17 @@ def filter_ball_outliers(
     frames_entities: list[list[TrackedEntity]],
     max_jump_px_per_frame: float = 95.0,
     isolated_min_conf: float = 0.45,
+    neighbor_window_frames: int = 15,
+    segment_ids: list[int] | None = None,
 ) -> list[list[TrackedEntity]]:
-    """Remove physically implausible ball detections (isolated spikes or huge teleports)."""
+    """Remove physically implausible ball detections (isolated spikes or huge teleports).
+
+    When ``segment_ids`` is provided, detections are compared strictly within the same segment.
+    """
     if max_jump_px_per_frame <= 0 or len(frames_entities) < 2:
         return frames_entities
+    if segment_ids is not None and len(segment_ids) != len(frames_entities):
+        raise ValueError("segment_ids must have the same length as frames_entities")
 
     ball_entries: list[tuple[int, int, TrackedEntity, np.ndarray]] = []
     for f_idx, ents in enumerate(frames_entities):
@@ -322,12 +335,15 @@ def filter_ball_outliers(
 
     drop_frames: set[int] = set()
     for i, (f_cur, _, ent_cur, pos_cur) in enumerate(ball_entries):
+        cur_seg = segment_ids[f_cur] if segment_ids is not None else None
         has_close_neighbor = False
         for j, (f_oth, _, _, pos_oth) in enumerate(ball_entries):
             if i == j:
                 continue
+            if segment_ids is not None and segment_ids[f_oth] != cur_seg:
+                continue
             df = abs(f_cur - f_oth)
-            if df == 0 or df > 15:
+            if df == 0 or df > neighbor_window_frames:
                 continue
             dist = float(np.linalg.norm(pos_cur - pos_oth))
             if dist <= max_jump_px_per_frame * df:
@@ -343,13 +359,26 @@ def filter_ball_outliers(
     return frames_entities
 
 
+def _bbox_center(xyxy: tuple[float, float, float, float]) -> np.ndarray:
+    return np.array([0.5 * (xyxy[0] + xyxy[2]), 0.5 * (xyxy[1] + xyxy[3])], dtype=np.float32)
+
+
 def interpolate_ball_tracks(
     frames_entities: list[list[TrackedEntity]],
     max_gap: int = 6,
+    max_jump_px_per_frame: float | None = None,
+    max_total_dist_px: float | None = None,
+    segment_ids: list[int] | None = None,
 ) -> list[list[TrackedEntity]]:
-    """Linearly interpolate missing ball detections across short frame gaps."""
+    """Linearly interpolate missing ball detections across short frame gaps.
+
+    Enforces optional per-frame speed and total displacement limits and strictly
+    avoids interpolating across segment boundaries when ``segment_ids`` is given.
+    """
     if max_gap <= 0 or len(frames_entities) < 3:
         return frames_entities
+    if segment_ids is not None and len(segment_ids) != len(frames_entities):
+        raise ValueError("segment_ids must have the same length as frames_entities")
 
     ball_by_frame: dict[int, TrackedEntity] = {}
     for f_idx, ents in enumerate(frames_entities):
@@ -360,27 +389,48 @@ def interpolate_ball_tracks(
 
     known_indices = sorted(ball_by_frame.keys())
     for prev_f, next_f in itertools.pairwise(known_indices):
+        if segment_ids is not None and segment_ids[prev_f] != segment_ids[next_f]:
+            continue
         gap = next_f - prev_f - 1
-        if 1 <= gap <= max_gap:
-            b0 = np.array(ball_by_frame[prev_f].xyxy, dtype=np.float32)
-            b1 = np.array(ball_by_frame[next_f].xyxy, dtype=np.float32)
-            conf = min(ball_by_frame[prev_f].confidence, ball_by_frame[next_f].confidence) * 0.8
-            for step in range(1, gap + 1):
-                alpha = step / float(gap + 1)
-                interp_box = (1.0 - alpha) * b0 + alpha * b1
-                frames_entities[prev_f + step].append(
-                    TrackedEntity(
-                        track_id=-1,
-                        role="ball",
-                        xyxy=(
-                            float(interp_box[0]),
-                            float(interp_box[1]),
-                            float(interp_box[2]),
-                            float(interp_box[3]),
-                        ),
-                        confidence=float(conf),
-                        is_interpolated=True,
-                    )
+        if not (1 <= gap <= max_gap):
+            continue
+
+        prev_ball = ball_by_frame[prev_f]
+        next_ball = ball_by_frame[next_f]
+        dist = float(np.linalg.norm(_bbox_center(next_ball.xyxy) - _bbox_center(prev_ball.xyxy)))
+        frame_span = next_f - prev_f
+        if (
+            max_jump_px_per_frame is not None
+            and max_jump_px_per_frame > 0
+            and dist > max_jump_px_per_frame * frame_span
+        ):
+            continue
+        if (
+            max_total_dist_px is not None
+            and max_total_dist_px > 0
+            and dist > max_total_dist_px
+        ):
+            continue
+
+        b0 = np.array(prev_ball.xyxy, dtype=np.float32)
+        b1 = np.array(next_ball.xyxy, dtype=np.float32)
+        conf = min(prev_ball.confidence, next_ball.confidence) * 0.8
+        for step in range(1, gap + 1):
+            alpha = step / float(gap + 1)
+            interp_box = (1.0 - alpha) * b0 + alpha * b1
+            frames_entities[prev_f + step].append(
+                TrackedEntity(
+                    track_id=-1,
+                    role="ball",
+                    xyxy=(
+                        float(interp_box[0]),
+                        float(interp_box[1]),
+                        float(interp_box[2]),
+                        float(interp_box[3]),
+                    ),
+                    confidence=float(conf),
+                    is_interpolated=True,
                 )
+            )
 
     return frames_entities

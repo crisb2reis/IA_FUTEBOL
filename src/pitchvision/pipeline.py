@@ -152,6 +152,7 @@ class PitchVisionPipeline:
                     fps=fps,
                     config=self.cfg.tracking,
                     id_offset=next_track_id_offset,
+                    device=self.device,
                 )
                 seg_frames_entities: list[list[TrackedEntity]] = []
                 seg_frame_indices: list[int] = []
@@ -184,13 +185,20 @@ class PitchVisionPipeline:
                                 bgr_samples.append(bgr_vec)
                                 torso_features[(f_idx, ent.track_id)] = lab_vec
 
+                seg_ids = [seg.segment_id] * len(seg_frames_entities)
                 filter_ball_outliers(
                     seg_frames_entities,
                     max_jump_px_per_frame=self.cfg.tracking.ball_max_jump_px_per_frame,
+                    isolated_min_conf=self.cfg.tracking.ball_isolated_min_conf,
+                    neighbor_window_frames=self.cfg.tracking.ball_outlier_window_frames,
+                    segment_ids=seg_ids,
                 )
                 interpolate_ball_tracks(
                     seg_frames_entities,
                     max_gap=self.cfg.tracking.ball_max_interp_gap,
+                    max_jump_px_per_frame=self.cfg.tracking.ball_max_jump_px_per_frame,
+                    max_total_dist_px=self.cfg.tracking.ball_max_interp_dist_px,
+                    segment_ids=seg_ids,
                 )
                 stitch_player_tracks(
                     seg_frames_entities,
@@ -199,6 +207,7 @@ class PitchVisionPipeline:
                     max_gap_frames=self.cfg.tracking.stitch_max_gap_frames,
                     max_dist_px=self.cfg.tracking.stitch_max_dist_px,
                     max_lab_dist=self.cfg.tracking.stitch_max_lab_dist,
+                    respect_role=self.cfg.tracking.stitch_respect_role,
                 )
                 for f_idx, ents in zip(seg_frame_indices, seg_frames_entities):
                     frame_entities_by_idx[f_idx] = ents
