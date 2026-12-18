@@ -82,6 +82,18 @@ calibration:
   max_cached_frames: 15      # Max consecutive frames reusing cached H during close-ups/partial angles
   manual_anchors: null       # Optional list of {pixel: [x, y], pitch_m: [X, Y]}
 
+analytics:
+  enable_physical_metrics: true
+  enable_pitch_control: true
+  enable_shape_metrics: true
+  enable_xt_metrics: true
+  sprint_threshold_mps: 7.0
+  max_speed_mps: 12.5          # Reject implausible tracking/homography spikes above this speed
+  max_accel_mps2: 10.0
+  max_step_gap_s: 1.0
+  pitch_control_grid: [16, 10]
+  xt_grid_shape: [12, 8]
+
 export:
   render_video: true
   write_parquet: true

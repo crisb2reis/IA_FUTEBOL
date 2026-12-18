@@ -115,6 +115,21 @@ class CalibrationConfig(BaseModel):
     manual_anchors: list[AnchorPointConfig] | None = None
 
 
+class AnalyticsConfig(BaseModel):
+    """Physical and tactical sports metrics configuration."""
+
+    enable_physical_metrics: bool = True
+    enable_pitch_control: bool = True
+    enable_shape_metrics: bool = True
+    enable_xt_metrics: bool = True
+    sprint_threshold_mps: float = Field(default=7.0, gt=0.0)
+    max_speed_mps: float = Field(default=12.5, gt=1.0)
+    max_accel_mps2: float = Field(default=10.0, gt=0.5)
+    max_step_gap_s: float = Field(default=1.0, gt=0.05)
+    pitch_control_grid: tuple[int, int] = (16, 10)
+    xt_grid_shape: tuple[int, int] = (12, 8)
+
+
 class ExportConfig(BaseModel):
     """Output rendering and structured export options."""
 
@@ -139,6 +154,7 @@ class AppConfig(BaseModel):
     tracking: TrackingConfig = Field(default_factory=TrackingConfig)
     teams: TeamsConfig = Field(default_factory=TeamsConfig)
     calibration: CalibrationConfig = Field(default_factory=CalibrationConfig)
+    analytics: AnalyticsConfig = Field(default_factory=AnalyticsConfig)
     export: ExportConfig = Field(default_factory=ExportConfig)
 
 

@@ -347,6 +347,7 @@ class PitchVisionPipeline:
             wide_segments=len(wide_segments),
             processed_frames=processed_wide_frames,
             min_track_frames=self.cfg.tracking.min_track_frames,
+            analytics_config=self.cfg.analytics,
         )
         summary_path = (
             write_summary_json(summary, out_dir / "summary.json")
