@@ -256,6 +256,36 @@ export interface EventsSummary {
   };
   experimental_xg_xa?: ExperimentalXgXa;
   momentum?: MomentumSummary;
+  final_third_entries?: FinalThirdEntries;
+  shots?: ShotSummary;
+}
+
+export type EntryType = "pass" | "recovery" | "carry";
+
+export interface FinalThirdEntryTeam {
+  entries: number;
+  by_type: Record<EntryType, number>;
+}
+
+export interface FinalThirdEntries {
+  start_ratio: number;
+  team_0: FinalThirdEntryTeam;
+  team_1: FinalThirdEntryTeam;
+  entries: { segment_id: number; timestamp_s: number; team_id: number; entry_type: EntryType; track_id: number | null }[];
+  by_track_id: Record<string, number>;
+}
+
+export interface ShotSummaryTeam {
+  shots: number;
+  on_target: number;
+  off_target: number;
+  unclassified: number;
+  goals: number;
+}
+
+export interface ShotSummary {
+  team_0: ShotSummaryTeam;
+  team_1: ShotSummaryTeam;
 }
 
 export interface MomentumPoint {

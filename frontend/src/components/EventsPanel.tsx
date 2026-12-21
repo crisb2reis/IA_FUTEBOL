@@ -18,6 +18,7 @@ import { PassingNetwork } from "@/components/PassingNetwork";
 import { PpdaSummary } from "@/components/PpdaSummary";
 import { XgPanel } from "@/components/XgPanel";
 import { MomentumChart } from "@/components/MomentumChart";
+import { AttackPanel } from "@/components/AttackPanel";
 import styles from "./EventsPanel.module.css";
 
 const MAX_ROWS = 200;
@@ -166,6 +167,8 @@ export function EventsPanel({ events }: EventsPanelProps) {
       <XgPanel data={events.experimental_xg_xa} events={list} />
 
       <MomentumChart momentum={events.momentum} />
+
+      <AttackPanel entries={events.final_third_entries} shots={events.shots} />
 
       <PassingNetwork network={events.passing_network} />
 
