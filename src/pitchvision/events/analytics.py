@@ -11,8 +11,10 @@ from pitchvision.events.detector import (
     PITCH_LENGTH_M,
     PITCH_WIDTH_M,
     MatchEvent,
+    _to_df,
     detect_match_events,
 )
+from pitchvision.events.final_third import compute_final_third_entries
 
 EXPERIMENTAL_XG_DISCLAIMER = (
     "Estimativas experimentais de xG e xA baseadas apenas em distância e ângulo ao gol "
@@ -181,6 +183,7 @@ def summarize_events(
         "events": [e.to_dict() for e in events],
         "passing_network": compute_passing_network(events),
         "ppda": compute_ppda(events),
+        "final_third_entries": compute_final_third_entries(_to_df(records), events, config=cfg),
     }
     if cfg.enable_experimental_xg_xa:
         bundle["experimental_xg_xa"] = estimate_experimental_xg_xa(events)
