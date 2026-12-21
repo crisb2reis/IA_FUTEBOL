@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { fetchJobTracks, resolveArtifactUrl } from "@/lib/api";
 import { EventsPanel } from "@/components/EventsPanel";
+import { ShapePanel } from "@/components/ShapePanel";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { TracksTable } from "./TracksTable";
 import { TacticalMinimap } from "./TacticalMinimap";
@@ -350,6 +351,8 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
           ) : null}
         </div>
       ) : null}
+
+      {job.status === "completed" ? <ShapePanel shape={analytics?.shape_and_zones} /> : null}
 
       {job.status === "completed" ? <EventsPanel events={summary?.events} /> : null}
 
