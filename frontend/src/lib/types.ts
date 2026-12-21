@@ -115,6 +115,8 @@ export interface LoadSummary {
 
 export interface ExpectedThreatSummary {
   status: string;
+  grid_shape?: [number, number];
+  assumption?: string;
   team_0: {
     frames_with_possession: number;
     mean_xt: number;
