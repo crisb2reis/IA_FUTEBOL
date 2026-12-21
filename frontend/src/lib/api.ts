@@ -2,6 +2,8 @@ import type {
   CreateJobPayload,
   HealthResponse,
   JobRecord,
+  MatchRecord,
+  RegisterMatchPayload,
   TracksSummaryResponse,
 } from "./types";
 
@@ -128,4 +130,36 @@ export async function fetchJobTracks(jobId: string): Promise<TracksSummaryRespon
   );
   if (!res.ok) throw new Error(await parseErrorDetail(res));
   return (await res.json()) as TracksSummaryResponse;
+}
+
+export async function listMatches(): Promise<MatchRecord[]> {
+  const res = await fetch(`${getApiBaseUrl()}/api/matches`, { cache: "no-store" });
+  if (!res.ok) throw new Error(await parseErrorDetail(res));
+  return (await res.json()) as MatchRecord[];
+}
+
+export async function getMatch(matchId: string): Promise<MatchRecord> {
+  const res = await fetch(`${getApiBaseUrl()}/api/matches/${encodeURIComponent(matchId)}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(await parseErrorDetail(res));
+  return (await res.json()) as MatchRecord;
+}
+
+export async function registerMatch(payload: RegisterMatchPayload): Promise<MatchRecord> {
+  const res = await fetch(`${getApiBaseUrl()}/api/matches`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(await parseErrorDetail(res));
+  return (await res.json()) as MatchRecord;
+}
+
+export async function reprocessMatch(matchId: string): Promise<void> {
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/matches/${encodeURIComponent(matchId)}/reprocess`,
+    { method: "POST" },
+  );
+  if (!res.ok) throw new Error(await parseErrorDetail(res));
 }

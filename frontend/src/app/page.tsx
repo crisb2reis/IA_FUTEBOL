@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnalysisForm } from "@/components/AnalysisForm";
 import { AnalysisViewer } from "@/components/AnalysisViewer";
@@ -92,6 +93,8 @@ export default function HomePage() {
             </p>
           </div>
         </div>
+
+        <Link href="/partidas">Histórico de partidas →</Link>
 
         <div
           className={`${styles.healthPill} ${
