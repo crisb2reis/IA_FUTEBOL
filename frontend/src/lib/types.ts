@@ -255,6 +255,23 @@ export interface EventsSummary {
     team_1: PpdaTeam;
   };
   experimental_xg_xa?: ExperimentalXgXa;
+  momentum?: MomentumSummary;
+}
+
+export interface MomentumPoint {
+  timestamp_s: number;
+  momentum: number;
+  team_0_score: number;
+  team_1_score: number;
+}
+
+/** Momentum in [-1, 1]: positive favours Time 1 (team 0), negative favours Time 2. */
+export interface MomentumSummary {
+  experimental: true;
+  disclaimer: string;
+  window_s: number;
+  step_s: number;
+  series: MomentumPoint[];
 }
 
 export interface ExperimentalShot {
