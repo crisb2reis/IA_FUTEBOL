@@ -254,7 +254,34 @@ export interface EventsSummary {
     team_0: PpdaTeam;
     team_1: PpdaTeam;
   };
+  experimental_xg_xa?: ExperimentalXgXa;
 }
+
+export interface ExperimentalShot {
+  event_id: number;
+  event_type: "shot" | "goal";
+  team_id: number;
+  xg: number;
+  xa: number;
+  assist_track_id: number | null;
+  experimental: true;
+}
+
+/** Enabled: totals and shot list. Disabled: only the status and disclaimer, no numbers. */
+export type ExperimentalXgXa =
+  | {
+      experimental: true;
+      status: "experimental";
+      disclaimer: string;
+      team_0: { xg: number; xa: number };
+      team_1: { xg: number; xa: number };
+      shots: ExperimentalShot[];
+    }
+  | {
+      experimental: true;
+      status: "disabled";
+      disclaimer: string;
+    };
 
 /** PPDA of the team that defends: its key is the defending team. */
 export interface PpdaTeam {

@@ -16,6 +16,7 @@ import {
 import type { EventType, EventsSummary } from "@/lib/types";
 import { PassingNetwork } from "@/components/PassingNetwork";
 import { PpdaSummary } from "@/components/PpdaSummary";
+import { XgPanel } from "@/components/XgPanel";
 import styles from "./EventsPanel.module.css";
 
 const MAX_ROWS = 200;
@@ -160,6 +161,8 @@ export function EventsPanel({ events }: EventsPanelProps) {
       )}
 
       <PpdaSummary ppda={events.ppda} />
+
+      <XgPanel data={events.experimental_xg_xa} events={list} />
 
       <PassingNetwork network={events.passing_network} />
 
