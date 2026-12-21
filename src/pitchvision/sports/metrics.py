@@ -448,7 +448,10 @@ def compute_sports_analytics(
     df = _records_to_df(records)
     bundle: dict[str, Any] = {}
     if cfg.enable_physical_metrics:
+        from pitchvision.sports.load import compute_load_by_situation
+
         bundle["physical"] = compute_physical_metrics(df, config=cfg)
+        bundle["load"] = compute_load_by_situation(df, config=cfg)
     if cfg.enable_pitch_control:
         bundle["pitch_control"] = compute_pitch_control(df, grid_shape=cfg.pitch_control_grid)
     if cfg.enable_shape_metrics:
