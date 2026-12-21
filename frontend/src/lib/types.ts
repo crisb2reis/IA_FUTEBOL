@@ -250,4 +250,15 @@ export interface EventsSummary {
     team_0: PassingNetworkTeam;
     team_1: PassingNetworkTeam;
   };
+  ppda?: {
+    team_0: PpdaTeam;
+    team_1: PpdaTeam;
+  };
+}
+
+/** PPDA of the team that defends: its key is the defending team. */
+export interface PpdaTeam {
+  ppda: number | null;
+  opponent_passes_allowed: number;
+  defensive_actions: number;
 }

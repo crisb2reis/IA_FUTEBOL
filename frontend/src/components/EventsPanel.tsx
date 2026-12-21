@@ -15,6 +15,7 @@ import {
 } from "@/lib/events";
 import type { EventType, EventsSummary } from "@/lib/types";
 import { PassingNetwork } from "@/components/PassingNetwork";
+import { PpdaSummary } from "@/components/PpdaSummary";
 import styles from "./EventsPanel.module.css";
 
 const MAX_ROWS = 200;
@@ -157,6 +158,8 @@ export function EventsPanel({ events }: EventsPanelProps) {
           ) : null}
         </div>
       )}
+
+      <PpdaSummary ppda={events.ppda} />
 
       <PassingNetwork network={events.passing_network} />
 
