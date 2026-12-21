@@ -141,6 +141,8 @@ class AnalyticsConfig(BaseModel):
     max_speed_mps: float = Field(default=12.5, gt=1.0)
     max_accel_mps2: float = Field(default=10.0, gt=0.5)
     max_step_gap_s: float = Field(default=1.0, gt=0.05)
+    # Speed band edges (m/s) splitting walk | jog | run | high intensity | sprint
+    speed_band_edges_mps: tuple[float, float, float, float] = (2.0, 4.0, 5.5, 7.0)
     pitch_control_grid: tuple[int, int] = (16, 10)
     xt_grid_shape: tuple[int, int] = (12, 8)
 
