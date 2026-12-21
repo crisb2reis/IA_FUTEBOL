@@ -161,6 +161,12 @@ class EventsConfig(BaseModel):
     final_third_start_ratio: float = Field(default=2.0 / 3.0, gt=0.5, lt=1.0)
     # Pass/recovery older than this (seconds) no longer explains how the ball entered the final third
     entry_possession_window_s: float = Field(default=3.0, gt=0.0)
+    # Momentum index: trailing window length, sampling step, and relative weight of each signal
+    momentum_window_s: float = Field(default=30.0, gt=0.0)
+    momentum_step_s: float = Field(default=5.0, gt=0.0)
+    momentum_weight_possession: float = Field(default=1.0, ge=0.0)
+    momentum_weight_entries: float = Field(default=0.5, ge=0.0)
+    momentum_weight_shots: float = Field(default=1.0, ge=0.0)
 
 
 class StatsPanelConfig(BaseModel):

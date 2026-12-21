@@ -147,3 +147,27 @@ def test_summary_bundle_includes_final_third_entries() -> None:
     ]
     bundle = summarize_events(recs, config=EventsConfig(enable_events=True))
     assert bundle["final_third_entries"]["team_0"]["entries"] == 1
+
+
+def test_momentum_series_favours_team_with_possession_and_entries() -> None:
+    from pitchvision.events.analytics import summarize_events
+
+    recs = [
+        _r(0, 0.0, 1, 0, 50.0),
+        _r(0, 0.0, -1, -1, 50.0, role="ball"),
+        _r(1, 0.5, 2, 0, 55.0),
+        _r(1, 0.5, -1, -1, 55.0, role="ball"),
+        _r(2, 1.0, 2, 0, 75.0),
+        _r(2, 1.0, -1, -1, 75.0, role="ball"),
+        _r(3, 9.0, 2, 0, 75.0),
+        _r(3, 9.0, -1, -1, 75.0, role="ball"),
+    ]
+    bundle = summarize_events(recs, config=EventsConfig(enable_events=True, momentum_step_s=5.0))
+    series = bundle["momentum"]["series"]
+
+    assert bundle["momentum"]["experimental"] is True
+    assert series[0]["timestamp_s"] == 0.0
+    assert series[0]["momentum"] == 0.0  # no signal yet at t=0
+    last = series[-1]
+    assert last["momentum"] > 0.0  # team 0 owns the ball and enters the third
+    assert last["team_1_score"] == 0.0
