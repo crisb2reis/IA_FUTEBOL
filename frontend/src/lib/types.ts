@@ -77,10 +77,46 @@ export interface PhysicalMetricsSummary {
     team_0: number;
     team_1: number;
   };
+  players?: PhysicalPlayerSummary[];
+}
+
+export interface PhysicalPlayerSummary {
+  segment_id: number;
+  track_id: number;
+  team_id: number;
+  distance_m: number;
+  max_speed_mps: number;
+  sprint_count: number;
+  sprint_distance_m: number;
+}
+
+export interface LoadPlayerSummary {
+  track_id: number;
+  team_id: number;
+  total_distance_m: number;
+  distance_by_band_m: Record<string, number>;
+  time_by_band_s: Record<string, number>;
+}
+
+export interface LoadSituationSummary {
+  label: string;
+  segment_id: number | null;
+  start_s: number | null;
+  end_s: number | null;
+  players: LoadPlayerSummary[];
+}
+
+export interface LoadSummary {
+  disclaimer?: string;
+  band_labels: string[];
+  band_edges_mps: number[];
+  situations: LoadSituationSummary[];
 }
 
 export interface ExpectedThreatSummary {
   status: string;
+  grid_shape?: [number, number];
+  assumption?: string;
   team_0: {
     frames_with_possession: number;
     mean_xt: number;
@@ -107,6 +143,7 @@ export interface AnalyticsSummary {
     team_1: TeamShapeSummary | null;
   };
   expected_threat?: ExpectedThreatSummary | null;
+  load?: LoadSummary;
 }
 
 export interface CameraGateSummary {
@@ -137,6 +174,7 @@ export interface JobSummary {
   team_possession_proxy_pct: PossessionProxy | null;
   telemetry?: TelemetrySummary;
   analytics?: AnalyticsSummary;
+  events?: EventsSummary;
   camera_gate?: CameraGateSummary;
   framing_warnings?: string[];
 }
@@ -195,4 +233,143 @@ export interface HealthResponse {
   status: string;
   ffmpeg_available: boolean;
   work_dir: string;
+}
+
+export type EventType =
+  | "pass"
+  | "pass_incomplete"
+  | "shot"
+  | "goal"
+  | "recovery"
+  | "turnover";
+
+export interface MatchEventRecord {
+  event_id: number;
+  segment_id: number;
+  frame_id: number;
+  timestamp_s: number;
+  event_type: EventType;
+  team_id: number;
+  actor_track_id: number | null;
+  target_track_id: number | null;
+  position_m: { x: number; y: number };
+  end_position_m: { x: number; y: number } | null;
+  confidence: number;
+  review_status: "unreviewed" | "validated" | "rejected";
+  metadata: Record<string, unknown>;
+}
+
+export interface PassingNetworkNode {
+  track_id: number;
+  passes_sent: number;
+  passes_received: number;
+  avg_x_m: number;
+  avg_y_m: number;
+}
+
+export interface PassingNetworkEdge {
+  from_track_id: number;
+  to_track_id: number;
+  count: number;
+}
+
+export interface PassingNetworkTeam {
+  nodes: PassingNetworkNode[];
+  edges: PassingNetworkEdge[];
+  total_passes: number;
+}
+
+export interface EventsSummary {
+  total_events: number;
+  counts_by_type: Partial<Record<EventType, number>>;
+  events: MatchEventRecord[];
+  passing_network?: {
+    team_0: PassingNetworkTeam;
+    team_1: PassingNetworkTeam;
+  };
+  ppda?: {
+    team_0: PpdaTeam;
+    team_1: PpdaTeam;
+  };
+  experimental_xg_xa?: ExperimentalXgXa;
+  momentum?: MomentumSummary;
+  final_third_entries?: FinalThirdEntries;
+  shots?: ShotSummary;
+}
+
+export type EntryType = "pass" | "recovery" | "carry";
+
+export interface FinalThirdEntryTeam {
+  entries: number;
+  by_type: Record<EntryType, number>;
+}
+
+export interface FinalThirdEntries {
+  start_ratio: number;
+  team_0: FinalThirdEntryTeam;
+  team_1: FinalThirdEntryTeam;
+  entries: { segment_id: number; timestamp_s: number; team_id: number; entry_type: EntryType; track_id: number | null }[];
+  by_track_id: Record<string, number>;
+}
+
+export interface ShotSummaryTeam {
+  shots: number;
+  on_target: number;
+  off_target: number;
+  unclassified: number;
+  goals: number;
+}
+
+export interface ShotSummary {
+  team_0: ShotSummaryTeam;
+  team_1: ShotSummaryTeam;
+}
+
+export interface MomentumPoint {
+  timestamp_s: number;
+  momentum: number;
+  team_0_score: number;
+  team_1_score: number;
+}
+
+/** Momentum in [-1, 1]: positive favours Time 1 (team 0), negative favours Time 2. */
+export interface MomentumSummary {
+  experimental: true;
+  disclaimer: string;
+  window_s: number;
+  step_s: number;
+  series: MomentumPoint[];
+}
+
+export interface ExperimentalShot {
+  event_id: number;
+  event_type: "shot" | "goal";
+  team_id: number;
+  xg: number;
+  xa: number;
+  assist_track_id: number | null;
+  experimental: true;
+}
+
+/** Enabled: totals and shot list. Disabled: only the status and disclaimer, no numbers. */
+export type ExperimentalXgXa =
+  | {
+      experimental: true;
+      status: "experimental";
+      disclaimer: string;
+      team_0: { xg: number; xa: number };
+      team_1: { xg: number; xa: number };
+      shots: ExperimentalShot[];
+    }
+  | {
+      experimental: true;
+      status: "disabled";
+      disclaimer: string;
+    };
+
+/** PPDA of the team that defends: its key is the defending team. */
+export interface PpdaTeam {
+  ppda: number | null;
+  opponent_passes_allowed: number;
+  defensive_actions: number;
 }
