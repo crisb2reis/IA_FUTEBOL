@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { fetchJobTracks, resolveArtifactUrl } from "@/lib/api";
+import { EventsPanel } from "@/components/EventsPanel";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { TracksTable } from "./TracksTable";
 import { TacticalMinimap } from "./TacticalMinimap";
@@ -349,6 +350,8 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
           ) : null}
         </div>
       ) : null}
+
+      {job.status === "completed" ? <EventsPanel events={summary?.events} /> : null}
 
       {tracksError ? (
         <div className={styles.errorBox} role="alert" style={{ marginBlockStart: "1rem" }}>

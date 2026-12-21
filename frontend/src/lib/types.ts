@@ -137,6 +137,7 @@ export interface JobSummary {
   team_possession_proxy_pct: PossessionProxy | null;
   telemetry?: TelemetrySummary;
   analytics?: AnalyticsSummary;
+  events?: EventsSummary;
   camera_gate?: CameraGateSummary;
   framing_warnings?: string[];
 }
@@ -195,4 +196,34 @@ export interface HealthResponse {
   status: string;
   ffmpeg_available: boolean;
   work_dir: string;
+}
+
+export type EventType =
+  | "pass"
+  | "pass_incomplete"
+  | "shot"
+  | "goal"
+  | "recovery"
+  | "turnover";
+
+export interface MatchEventRecord {
+  event_id: number;
+  segment_id: number;
+  frame_id: number;
+  timestamp_s: number;
+  event_type: EventType;
+  team_id: number;
+  actor_track_id: number | null;
+  target_track_id: number | null;
+  position_m: { x: number; y: number };
+  end_position_m: { x: number; y: number } | null;
+  confidence: number;
+  review_status: "unreviewed" | "validated" | "rejected";
+  metadata: Record<string, unknown>;
+}
+
+export interface EventsSummary {
+  total_events: number;
+  counts_by_type: Partial<Record<EventType, number>>;
+  events: MatchEventRecord[];
 }
