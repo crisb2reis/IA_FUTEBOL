@@ -15,6 +15,7 @@ from pitchvision.events.detector import (
     detect_match_events,
 )
 from pitchvision.events.final_third import compute_final_third_entries
+from pitchvision.events.momentum import compute_momentum
 
 EXPERIMENTAL_XG_DISCLAIMER = (
     "Estimativas experimentais de xG e xA baseadas apenas em distância e ângulo ao gol "
@@ -177,13 +178,17 @@ def summarize_events(
     cfg = config or EventsConfig()
     events = detect_match_events(records, config=cfg)
     counts = dict(Counter(e.event_type for e in events))
+    frame_df = _to_df(records)
+    duration_s = float(frame_df["timestamp_s"].max()) if "timestamp_s" in frame_df.columns and not frame_df.empty else 0.0
+    final_third = compute_final_third_entries(frame_df, events, config=cfg)
     bundle: dict[str, Any] = {
         "total_events": len(events),
         "counts_by_type": counts,
         "events": [e.to_dict() for e in events],
         "passing_network": compute_passing_network(events),
         "ppda": compute_ppda(events),
-        "final_third_entries": compute_final_third_entries(_to_df(records), events, config=cfg),
+        "final_third_entries": final_third,
+        "momentum": compute_momentum(events, final_third["entries"], duration_s=duration_s, config=cfg),
     }
     if cfg.enable_experimental_xg_xa:
         bundle["experimental_xg_xa"] = estimate_experimental_xg_xa(events)
