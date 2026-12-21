@@ -1,0 +1,11 @@
+# Pergunta da comissão: quem perdeu mais bolas no terço final ofensivo do time A?
+name: perdas_terco_final_time_a
+question: "Quem perdeu mais bolas no terço final?"
+team_id: 0                 # 0 = Time A (ataca em x=105), 1 = Time B
+region:
+  min_x_m: 70.0            # terço final do time A
+  max_x_m: 105.0
+metrics:
+  - turnovers
+  - recoveries
+output_format: csv
