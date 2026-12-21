@@ -77,6 +77,40 @@ export interface PhysicalMetricsSummary {
     team_0: number;
     team_1: number;
   };
+  players?: PhysicalPlayerSummary[];
+}
+
+export interface PhysicalPlayerSummary {
+  segment_id: number;
+  track_id: number;
+  team_id: number;
+  distance_m: number;
+  max_speed_mps: number;
+  sprint_count: number;
+  sprint_distance_m: number;
+}
+
+export interface LoadPlayerSummary {
+  track_id: number;
+  team_id: number;
+  total_distance_m: number;
+  distance_by_band_m: Record<string, number>;
+  time_by_band_s: Record<string, number>;
+}
+
+export interface LoadSituationSummary {
+  label: string;
+  segment_id: number | null;
+  start_s: number | null;
+  end_s: number | null;
+  players: LoadPlayerSummary[];
+}
+
+export interface LoadSummary {
+  disclaimer?: string;
+  band_labels: string[];
+  band_edges_mps: number[];
+  situations: LoadSituationSummary[];
 }
 
 export interface ExpectedThreatSummary {
@@ -107,6 +141,7 @@ export interface AnalyticsSummary {
     team_1: TeamShapeSummary | null;
   };
   expected_threat?: ExpectedThreatSummary | null;
+  load?: LoadSummary;
 }
 
 export interface CameraGateSummary {
