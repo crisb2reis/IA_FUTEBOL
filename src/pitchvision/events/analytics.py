@@ -183,6 +183,7 @@ def summarize_events(
         "events": [e.to_dict() for e in events],
         "passing_network": compute_passing_network(events),
         "ppda": compute_ppda(events),
+        "final_third_entries": compute_final_third_entries(_to_df(records), events, config=cfg),
     }
     if cfg.enable_experimental_xg_xa:
         bundle["experimental_xg_xa"] = estimate_experimental_xg_xa(events)

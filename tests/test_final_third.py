@@ -132,3 +132,18 @@ def test_team_1_entry_uses_mirrored_third() -> None:
 
     assert result["team_1"]["entries"] == 1
     assert result["team_1"]["by_type"]["pass"] == 1
+
+
+def test_summary_bundle_includes_final_third_entries() -> None:
+    from pitchvision.events.analytics import summarize_events
+
+    recs = [
+        _r(0, 0.0, 1, 0, 50.0),
+        _r(0, 0.0, -1, -1, 50.0, role="ball"),
+        _r(1, 0.5, 2, 0, 55.0),
+        _r(1, 0.5, -1, -1, 55.0, role="ball"),
+        _r(2, 1.0, 2, 0, 75.0),
+        _r(2, 1.0, -1, -1, 75.0, role="ball"),
+    ]
+    bundle = summarize_events(recs, config=EventsConfig(enable_events=True))
+    assert bundle["final_third_entries"]["team_0"]["entries"] == 1
