@@ -72,3 +72,7 @@ export:
   show_uncalibrated_minimap: false
   ball_trail_length: 15
   ball_trail_max_jump_px: 160.0
+
+events:
+  final_third_start_ratio: 0.6667   # Attacking final third starts at 2/3 of the pitch length
+  entry_possession_window_s: 3.0    # Pass/recovery older than this no longer explains a final-third entry

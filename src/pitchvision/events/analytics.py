@@ -11,8 +11,10 @@ from pitchvision.events.detector import (
     PITCH_LENGTH_M,
     PITCH_WIDTH_M,
     MatchEvent,
+    _to_df,
     detect_match_events,
 )
+from pitchvision.events.final_third import compute_final_third_entries
 
 EXPERIMENTAL_XG_DISCLAIMER = (
     "Estimativas experimentais de xG e xA baseadas apenas em distância e ângulo ao gol "

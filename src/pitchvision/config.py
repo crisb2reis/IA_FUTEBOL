@@ -155,6 +155,10 @@ class EventsConfig(BaseModel):
     max_pass_duration_s: float = Field(default=4.0, gt=0.2)
     min_shot_speed_mps: float = Field(default=14.0, gt=2.0)
     shot_cooldown_frames: int = Field(default=15, ge=1)
+    # Final third starts at this fraction of the pitch length, measured from the team's own goal
+    final_third_start_ratio: float = Field(default=2.0 / 3.0, gt=0.5, lt=1.0)
+    # Pass/recovery older than this (seconds) no longer explains how the ball entered the final third
+    entry_possession_window_s: float = Field(default=3.0, gt=0.0)
 
 
 class ExportConfig(BaseModel):
