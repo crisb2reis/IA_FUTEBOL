@@ -179,10 +179,22 @@ class StatsPanelConfig(BaseModel):
     show_shots: bool = True
 
 
+class TeamColorsConfig(BaseModel):
+    """Ring colours for each team in the annotated video, as BGR triplets.
+
+    A value left as ``null`` keeps the colour learned from the jersey clustering (or the
+    default palette when no colour was learned).
+    """
+
+    team_0_bgr: tuple[int, int, int] | None = None
+    team_1_bgr: tuple[int, int, int] | None = None
+
+
 class ExportConfig(BaseModel):
     """Output rendering and structured export options."""
 
     stats_panel: StatsPanelConfig = Field(default_factory=StatsPanelConfig)
+    team_colors: TeamColorsConfig = Field(default_factory=TeamColorsConfig)
     render_video: bool = True
     write_parquet: bool = True
     write_summary_json: bool = True

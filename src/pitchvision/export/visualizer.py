@@ -23,6 +23,31 @@ from pitchvision.sports.football import (
 )
 
 
+UNASSIGNED_LABEL_BGR = (90, 90, 90)
+
+
+def _resolve_team_colors(
+    learned: dict[int, tuple[int, int, int]] | None,
+    export_cfg: ExportConfig,
+) -> dict[int, tuple[int, int, int]]:
+    """Team colours: configured values win, then learned jersey colours, then the defaults.
+
+    Unassigned players (team ``-1``) have no entry, so they are drawn without a coloured ring.
+    """
+    colors: dict[int, tuple[int, int, int]] = {
+        0: DEFAULT_TEAM_COLORS_BGR[0],
+        1: DEFAULT_TEAM_COLORS_BGR[1],
+    }
+    if learned:
+        colors.update({k: v for k, v in learned.items() if k in (0, 1)})
+    cfg_colors = export_cfg.team_colors
+    if cfg_colors.team_0_bgr is not None:
+        colors[0] = tuple(cfg_colors.team_0_bgr)  # type: ignore[assignment]
+    if cfg_colors.team_1_bgr is not None:
+        colors[1] = tuple(cfg_colors.team_1_bgr)  # type: ignore[assignment]
+    return colors
+
+
 def render_annotated_frame(
     frame_bgr: np.ndarray,
     records: list[TrackRecord],
@@ -37,7 +62,7 @@ def render_annotated_frame(
 ) -> np.ndarray:
     """Annotate a single frame with detections, track IDs, ball trail, and 2D minimap."""
     canvas = frame_bgr.copy()
-    colors = team_colors_bgr or DEFAULT_TEAM_COLORS_BGR
+    colors = _resolve_team_colors(team_colors_bgr, export_cfg)
     minimap_entities: list[MinimapEntity] = []
 
     for rec in records:
@@ -65,30 +90,32 @@ def render_annotated_frame(
         if rec.role == "referee":
             color = REFEREE_COLOR_BGR
         else:
-            color = colors.get(rec.team_id, colors.get(-1, (180, 180, 180)))
+            color = colors.get(rec.team_id)
 
-        # Foot-level ellipse + subtle label
+        # Foot-level ellipse only for players with a known team; unassigned players get no ring
         foot_x = cx
         foot_y = y2
         width = max(10, x2 - x1)
         axes = (max(8, int(width * 0.48)), max(4, int(width * 0.18)))
-        cv2.ellipse(
-            canvas,
-            center=(foot_x, foot_y),
-            axes=axes,
-            angle=0.0,
-            startAngle=-45.0,
-            endAngle=235.0,
-            color=color,
-            thickness=2,
-            lineType=cv2.LINE_AA,
-        )
+        if color is not None:
+            cv2.ellipse(
+                canvas,
+                center=(foot_x, foot_y),
+                axes=axes,
+                angle=0.0,
+                startAngle=-45.0,
+                endAngle=235.0,
+                color=color,
+                thickness=2,
+                lineType=cv2.LINE_AA,
+            )
+        label_bg = color if color is not None else UNASSIGNED_LABEL_BGR
 
         label = f"#{rec.track_id}" if rec.team_id < 0 else f"T{rec.team_id + 1} #{rec.track_id}"
         (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.42, 1)
         lx = max(0, foot_x - tw // 2)
         ly = max(th + 4, y1 - 4)
-        cv2.rectangle(canvas, (lx - 3, ly - th - 3), (lx + tw + 3, ly + 2), color, -1)
+        cv2.rectangle(canvas, (lx - 3, ly - th - 3), (lx + tw + 3, ly + 2), label_bg, -1)
         cv2.putText(
             canvas,
             label,
