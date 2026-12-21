@@ -14,6 +14,7 @@ import {
   type EventFilters,
 } from "@/lib/events";
 import type { EventType, EventsSummary } from "@/lib/types";
+import { PassingNetwork } from "@/components/PassingNetwork";
 import styles from "./EventsPanel.module.css";
 
 const MAX_ROWS = 200;
@@ -156,6 +157,8 @@ export function EventsPanel({ events }: EventsPanelProps) {
           ) : null}
         </div>
       )}
+
+      <PassingNetwork network={events.passing_network} />
 
       <p className={styles.note}>
         Eventos detectados automaticamente a partir da trajetória da bola. A confiança indica a certeza

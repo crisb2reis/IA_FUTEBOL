@@ -222,8 +222,32 @@ export interface MatchEventRecord {
   metadata: Record<string, unknown>;
 }
 
+export interface PassingNetworkNode {
+  track_id: number;
+  passes_sent: number;
+  passes_received: number;
+  avg_x_m: number;
+  avg_y_m: number;
+}
+
+export interface PassingNetworkEdge {
+  from_track_id: number;
+  to_track_id: number;
+  count: number;
+}
+
+export interface PassingNetworkTeam {
+  nodes: PassingNetworkNode[];
+  edges: PassingNetworkEdge[];
+  total_passes: number;
+}
+
 export interface EventsSummary {
   total_events: number;
   counts_by_type: Partial<Record<EventType, number>>;
   events: MatchEventRecord[];
+  passing_network?: {
+    team_0: PassingNetworkTeam;
+    team_1: PassingNetworkTeam;
+  };
 }
