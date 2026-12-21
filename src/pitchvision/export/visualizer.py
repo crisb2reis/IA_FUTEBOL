@@ -7,11 +7,13 @@ import shutil
 import subprocess
 from collections import deque
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
 
 from pitchvision.config import ExportConfig
+from pitchvision.export.stats_panel import build_panel_rows, draw_stats_panel
 from pitchvision.export.writers import TrackRecord
 from pitchvision.sports.base import MinimapEntity, SportSurfaceSpec
 from pitchvision.sports.football import (
@@ -31,6 +33,7 @@ def render_annotated_frame(
     ball_trail_m: deque[tuple[float, float]] | None = None,
     segment_id: int | None = None,
     homography_valid: bool = False,
+    stats: dict[str, Any] | None = None,
 ) -> np.ndarray:
     """Annotate a single frame with detections, track IDs, ball trail, and 2D minimap."""
     canvas = frame_bgr.copy()
@@ -146,6 +149,11 @@ def render_annotated_frame(
             blended = cv2.addWeighted(minimap, alpha, roi, 1.0 - alpha, 0)
             canvas[y0 : y0 + mh, x0 : x0 + mw] = blended
             cv2.rectangle(canvas, (x0, y0), (x0 + mw, y0 + mh), (220, 220, 220), 1)
+
+    # Cumulative statistics panel (top-right), only when enabled and values were provided
+    if export_cfg.stats_panel.enabled and stats:
+        rows = build_panel_rows(stats, export_cfg.stats_panel)
+        draw_stats_panel(canvas, rows)
 
     return canvas
 

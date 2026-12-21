@@ -157,9 +157,20 @@ class EventsConfig(BaseModel):
     shot_cooldown_frames: int = Field(default=15, ge=1)
 
 
+class StatsPanelConfig(BaseModel):
+    """Statistics overlay drawn on the annotated video. Each item can be switched off."""
+
+    enabled: bool = False
+    show_possession: bool = True
+    show_distance: bool = True
+    show_final_third_entries: bool = True
+    show_shots: bool = True
+
+
 class ExportConfig(BaseModel):
     """Output rendering and structured export options."""
 
+    stats_panel: StatsPanelConfig = Field(default_factory=StatsPanelConfig)
     render_video: bool = True
     write_parquet: bool = True
     write_summary_json: bool = True
