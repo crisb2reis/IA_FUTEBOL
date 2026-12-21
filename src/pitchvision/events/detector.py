@@ -61,6 +61,29 @@ def _is_progressive(start_x: float, end_x: float, team_id: int, min_gain_m: floa
     return gain >= min_gain_m
 
 
+def shot_on_target(
+    start_xy: tuple[float, float],
+    end_xy: tuple[float, float],
+    team_id: int,
+) -> bool | None:
+    """Return True when the ball path from ``start_xy`` to ``end_xy`` reaches the goal mouth.
+
+    The path is extended beyond ``end_xy`` until it crosses the attacked goal line. Returns
+    ``None`` when the path does not head towards that goal line, so no verdict can be given.
+    """
+    goal_x = PITCH_LENGTH_M if team_id == 0 else 0.0
+    px, py = start_xy
+    bx, by = end_xy
+    dx = bx - px
+    if abs(dx) < 1e-6:
+        return None
+    t = (goal_x - px) / dx
+    if t <= 0.0:
+        return None
+    y_at_goal_line = py + t * (by - py)
+    return GOAL_Y_MIN_M <= y_at_goal_line <= GOAL_Y_MAX_M
+
+
 def detect_match_events(
     records: list[Any] | pd.DataFrame,
     config: EventsConfig | None = None,
@@ -140,6 +163,9 @@ def detect_match_events(
                                     metadata={
                                         "ball_speed_mps": round(speed, 2),
                                         "distance_to_goal_m": round(dist_to_goal, 2),
+                                        "on_target": True if is_goal else shot_on_target(
+                                            (prev_ball[2], prev_ball[3]), (bx, by), team_hint
+                                        ),
                                     },
                                 )
                             )

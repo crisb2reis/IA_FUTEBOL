@@ -170,6 +170,28 @@ def estimate_experimental_xg_xa(events: list[MatchEvent]) -> dict[str, Any]:
     }
 
 
+def compute_shot_summary(events: list[MatchEvent]) -> dict[str, Any]:
+    """Count shots per team, split into on-target and off-target.
+
+    A goal always counts as on target. Shots whose trajectory could not be classified
+    (``on_target`` is ``None``) are reported separately instead of being guessed.
+    """
+    result: dict[str, Any] = {}
+    for team_id in (0, 1):
+        team_shots = [e for e in events if e.event_type in ("shot", "goal") and e.team_id == team_id]
+        on_target = [e for e in team_shots if e.metadata.get("on_target") is True]
+        off_target = [e for e in team_shots if e.metadata.get("on_target") is False]
+        unknown = [e for e in team_shots if e.metadata.get("on_target") is None]
+        result[f"team_{team_id}"] = {
+            "shots": len(team_shots),
+            "on_target": len(on_target),
+            "off_target": len(off_target),
+            "unclassified": len(unknown),
+            "goals": sum(1 for e in team_shots if e.event_type == "goal"),
+        }
+    return result
+
+
 def summarize_events(
     records: list[Any],
     config: EventsConfig | None = None,
@@ -189,6 +211,7 @@ def summarize_events(
         "ppda": compute_ppda(events),
         "final_third_entries": final_third,
         "momentum": compute_momentum(events, final_third["entries"], duration_s=duration_s, config=cfg),
+        "shots": compute_shot_summary(events),
     }
     if cfg.enable_experimental_xg_xa:
         bundle["experimental_xg_xa"] = estimate_experimental_xg_xa(events)
