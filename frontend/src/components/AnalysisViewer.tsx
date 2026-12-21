@@ -7,6 +7,7 @@ import { ShapePanel } from "@/components/ShapePanel";
 import { LoadPanel } from "@/components/LoadPanel";
 import { XtPanel } from "@/components/XtPanel";
 import { TelemetryPanel } from "@/components/TelemetryPanel";
+import { CameraPanel } from "@/components/CameraPanel";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { TracksTable } from "./TracksTable";
 import { TacticalMinimap } from "./TacticalMinimap";
@@ -362,6 +363,8 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
       {job.status === "completed" ? <XtPanel xt={analytics?.expected_threat} /> : null}
 
       {job.status === "completed" ? <TelemetryPanel telemetry={telemetry} /> : null}
+
+      {job.status === "completed" ? <CameraPanel gate={summary?.camera_gate} /> : null}
 
       {job.status === "completed" ? <EventsPanel events={summary?.events} /> : null}
 
