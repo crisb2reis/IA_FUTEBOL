@@ -6,6 +6,7 @@ import { EventsPanel } from "@/components/EventsPanel";
 import { ShapePanel } from "@/components/ShapePanel";
 import { LoadPanel } from "@/components/LoadPanel";
 import { XtPanel } from "@/components/XtPanel";
+import { TelemetryPanel } from "@/components/TelemetryPanel";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { TracksTable } from "./TracksTable";
 import { TacticalMinimap } from "./TacticalMinimap";
@@ -359,6 +360,8 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
       {job.status === "completed" ? <LoadPanel load={analytics?.load} physical={analytics?.physical} /> : null}
 
       {job.status === "completed" ? <XtPanel xt={analytics?.expected_threat} /> : null}
+
+      {job.status === "completed" ? <TelemetryPanel telemetry={telemetry} /> : null}
 
       {job.status === "completed" ? <EventsPanel events={summary?.events} /> : null}
 
