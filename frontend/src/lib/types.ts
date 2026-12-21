@@ -373,3 +373,22 @@ export interface PpdaTeam {
   opponent_passes_allowed: number;
   defensive_actions: number;
 }
+
+export interface MatchRecord {
+  match_id: string;
+  name: string;
+  source: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  model_path: string | null;
+  config_version: string;
+  params: Record<string, unknown>;
+  artifacts: Record<string, string>;
+}
+
+export interface RegisterMatchPayload {
+  match_id: string;
+  name: string;
+  source: string;
+}
