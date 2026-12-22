@@ -105,6 +105,53 @@
   min-inline-size: 0;
 }
 
+/* Collapsible new-analysis panel: the summary is the header and stays visible when folded. */
+.formSummary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.7rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.formSummary::-webkit-details-marker {
+  display: none;
+}
+
+.formSummary::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-start: 0.25rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+  order: 2;
+}
+
+.formArea[open] > .formSummary::after {
+  transform: rotate(-135deg);
+}
+
+.formHint {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.formBody {
+  margin-block-start: 0.75rem;
+}
+
 .viewerArea {
   grid-area: viewer;
   min-inline-size: 0;
