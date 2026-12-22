@@ -48,7 +48,6 @@ function stepIndex(status: JobStatus): number {
 
 export function AnalysisViewer({ job }: AnalysisViewerProps) {
   const headingId = useId();
-  const [videoKind, setVideoKind] = useState<"annotated" | "source">("annotated");
   const [resultTab, setResultTab] = useState<ResultTabId>("resumo");
   const [tracksState, setTracksState] = useState<{
     jobId: string | null;
@@ -108,8 +107,8 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
 
   const annotatedUrl = resolveArtifactUrl(job.artifacts.annotated_video_url);
   const sourceUrl = resolveArtifactUrl(job.artifacts.source_video_url);
-  const activeVideoUrl =
-    videoKind === "annotated" ? annotatedUrl ?? sourceUrl : sourceUrl ?? annotatedUrl;
+  // The player shows the annotated video; the original clip is only a fallback if it is missing.
+  const activeVideoUrl = annotatedUrl ?? sourceUrl;
 
   const summaryUrl = resolveArtifactUrl(job.artifacts.summary_url);
   const parquetUrl = resolveArtifactUrl(job.artifacts.tracks_parquet_url);
@@ -194,30 +193,6 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
         <div>
           <div className={styles.videoControls}>
             <strong>Reprodutor de vídeo</strong>
-            {annotatedUrl && sourceUrl ? (
-              <div className={styles.toggleGroup} role="group" aria-label="Versão do vídeo">
-                <button
-                  type="button"
-                  className={`${styles.toggleBtn} ${
-                    videoKind === "annotated" ? styles.toggleBtnActive : ""
-                  }`}
-                  aria-pressed={videoKind === "annotated"}
-                  onClick={() => setVideoKind("annotated")}
-                >
-                  Vídeo Anotado (IA + 2D)
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.toggleBtn} ${
-                    videoKind === "source" ? styles.toggleBtnActive : ""
-                  }`}
-                  aria-pressed={videoKind === "source"}
-                  onClick={() => setVideoKind("source")}
-                >
-                  Clipe Original
-                </button>
-              </div>
-            ) : null}
           </div>
           <video
             key={activeVideoUrl}
@@ -229,7 +204,7 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
           >
             Seu navegador não suporta reprodução de vídeo HTML5.
           </video>
-          {videoKind === "annotated" && annotatedUrl ? (
+          {annotatedUrl ? (
             <ul className={styles.videoLegend} aria-label="Legenda do vídeo anotado">
               <li>
                 <span className={styles.swatchT1} aria-hidden="true" />
@@ -239,13 +214,13 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
                 <span className={styles.swatchT2} aria-hidden="true" />
                 Time 2 (vermelho)
               </li>
-              <li>
-                <span className={styles.swatchMinimap} aria-hidden="true" />
-                Minimapa 2D no centro inferior (aparece quando o campo está calibrado)
-              </li>
             </ul>
           ) : null}
         </div>
+      ) : null}
+
+      {job.status === "completed" && (tracks.length > 0 || analytics?.pitch_control) ? (
+        <TacticalMinimap tracks={tracks} pitchControl={analytics?.pitch_control} />
       ) : null}
 
       {job.status === "completed" ? (
@@ -444,9 +419,6 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
         </div>
       ) : null}
 
-      {resultTab === "tatica" && (tracks.length > 0 || analytics?.pitch_control) ? (
-        <TacticalMinimap tracks={tracks} pitchControl={analytics?.pitch_control} />
-      ) : null}
 
       {resultTab === "tecnico" && tracks.length > 0 ? <TracksTable rows={tracks} /> : null}
           </div>

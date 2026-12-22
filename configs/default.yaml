@@ -72,6 +72,7 @@ export:
   write_summary_json: true
   minimap_width: 340
   minimap_opacity: 0.88
+  show_minimap_overlay: false
   show_uncalibrated_minimap: false
   ball_trail_length: 15
   ball_trail_max_jump_px: 160.0

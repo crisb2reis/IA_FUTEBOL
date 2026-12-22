@@ -158,8 +158,8 @@ def render_annotated_frame(
         cv2.LINE_AA,
     )
 
-    # Picture-in-Picture 2D minimap in bottom-center (hidden when uncalibrated unless enabled)
-    if homography_valid or export_cfg.show_uncalibrated_minimap:
+    # Picture-in-Picture 2D minimap in bottom-center (only when enabled; hidden when uncalibrated unless enabled)
+    if export_cfg.show_minimap_overlay and (homography_valid or export_cfg.show_uncalibrated_minimap):
         minimap = surface.render_minimap(
             width_px=min(export_cfg.minimap_width, canvas.shape[1] - 20),
             entities=minimap_entities,

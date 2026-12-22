@@ -202,6 +202,9 @@ class ExportConfig(BaseModel):
     write_summary_json: bool = True
     minimap_width: int = Field(default=340, ge=160)
     minimap_opacity: float = Field(default=0.88, gt=0.0, le=1.0)
+    # Draw the 2D pitch picture-in-picture inside the annotated video. Off by default: the
+    # minimap is shown under the player in the web app instead.
+    show_minimap_overlay: bool = False
     show_uncalibrated_minimap: bool = False
     ball_trail_length: int = Field(default=15, ge=0)
     ball_trail_max_jump_px: float = Field(default=160.0, ge=10.0)
