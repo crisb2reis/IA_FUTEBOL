@@ -74,6 +74,7 @@ export function TacticalMinimap({ tracks, pitchControl }: TacticalMinimapProps) 
         style={{
           width: "100%",
           maxWidth: "680px",
+          marginInline: "auto",
           borderRadius: "10px",
           background: "#1f5e2c",
           border: "1px solid rgba(255,255,255,0.2)",
