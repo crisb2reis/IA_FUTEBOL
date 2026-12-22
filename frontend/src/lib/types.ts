@@ -315,6 +315,17 @@ export interface EventsSummary {
   final_third_entries?: FinalThirdEntries;
   shots?: ShotSummary;
   pass_summary?: PassSummary;
+  defensive_summary?: DefensiveSummary;
+}
+
+export interface DefensiveSummaryTeam {
+  /** Ball wins from an opponent (tackles, interceptions, loose balls). */
+  desarmes: number;
+}
+
+export interface DefensiveSummary {
+  team_0: DefensiveSummaryTeam;
+  team_1: DefensiveSummaryTeam;
 }
 
 export interface PassSummaryTeam {

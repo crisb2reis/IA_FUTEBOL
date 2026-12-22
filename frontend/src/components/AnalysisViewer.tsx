@@ -389,7 +389,7 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
 
       {job.status === "completed" ? <EventsPanel events={summary?.events} /> : null}
 
-      {job.status === "completed" ? <PassSummary summary={summary?.events?.pass_summary} /> : null}
+      {job.status === "completed" ? <PassSummary summary={summary?.events?.pass_summary} defensive={summary?.events?.defensive_summary} /> : null}
 
       {tracksError ? (
         <div className={styles.errorBox} role="alert" style={{ marginBlockStart: "1rem" }}>
