@@ -5,6 +5,8 @@ import type { JobRecord, JobStatus } from "@/lib/types";
 import styles from "./JobList.module.css";
 
 interface JobListProps {
+  /** Fill the height of a sticky rail and scroll inside it instead of capping at a fixed height. */
+  fill?: boolean;
   jobs: JobRecord[];
   selectedJobId: string | null;
   onSelect: (jobId: string) => void;
@@ -20,11 +22,14 @@ const STATUS_META: Record<JobStatus, { icon: string; label: string; kind: "activ
   failed: { icon: "❌", label: "Falhou", kind: "err" },
 };
 
-export function JobList({ jobs, selectedJobId, onSelect, onDelete }: JobListProps) {
+export function JobList({ fill = false, jobs, selectedJobId, onSelect, onDelete }: JobListProps) {
   const headingId = useId();
 
   return (
-    <section className={styles.card} aria-labelledby={headingId}>
+    <section
+      className={`${styles.card} ${fill ? styles.fill : ""}`}
+      aria-labelledby={headingId}
+    >
       <div className={styles.header}>
         <h2 id={headingId} className={styles.heading}>
           Histórico de análises
@@ -37,7 +42,7 @@ export function JobList({ jobs, selectedJobId, onSelect, onDelete }: JobListProp
           Nenhuma análise enviada ainda. Cole um link do YouTube ao lado para começar.
         </p>
       ) : (
-        <ul className={`${styles.list} scroller`}>
+        <ul className={`${styles.list} ${fill ? styles.listFill : ""} scroller`}>
           {jobs.map((job) => {
             const meta = STATUS_META[job.status];
             const isSelected = job.id === selectedJobId;
