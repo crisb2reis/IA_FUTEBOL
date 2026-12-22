@@ -71,3 +71,21 @@ def test_homography_recovers_synthetic_projection() -> None:
 def test_calibration_config_defaults_to_surface_layout() -> None:
     assert CalibrationConfig().keypoint_layout == LAYOUT_SURFACE
     assert CalibrationConfig(keypoint_layout=LAYOUT_PITCHVISION32).keypoint_layout == LAYOUT_PITCHVISION32
+
+
+def test_default_config_enables_keypoint_calibration() -> None:
+    from pitchvision.config import load_config
+
+    cfg = load_config()
+    assert cfg.calibration.mode == "auto"
+    assert cfg.calibration.keypoints_model_path == "weights/pitch_keypoints.pt"
+    assert cfg.calibration.keypoint_layout == LAYOUT_PITCHVISION32
+
+
+def test_missing_keypoint_weights_fail_with_clear_message(tmp_path) -> None:
+    from pitchvision.calibration.homography import build_calibrator
+    from pitchvision.sports.football import FootballPitchSpec
+
+    cfg = CalibrationConfig(mode="auto", keypoints_model_path=str(tmp_path / "nao_existe.pt"))
+    with pytest.raises(FileNotFoundError, match="Pesos de keypoints"):
+        build_calibrator(FootballPitchSpec(), cfg)

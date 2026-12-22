@@ -56,7 +56,10 @@ teams:
 
 calibration:
   mode: auto                 # auto | keypoints | manual_anchors | none
-  keypoints_model_path: null # Optional path to YOLO-pose pitch keypoints weights
+  # YOLOv8-pose pitch keypoints (32 points). The weights are not versioned (see .gitignore):
+  # place them at this path. Source and licence: Football-PitchVision (AGPL-3.0 weights).
+  keypoints_model_path: weights/pitch_keypoints.pt
+  keypoint_layout: pitchvision32
   keypoints_conf: 0.40
   min_keypoints: 4
   ransac_reproj_thresh_px: 12.0
