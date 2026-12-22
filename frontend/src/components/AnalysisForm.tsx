@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { createJob, extractYouTubeId } from "@/lib/api";
+import { createJob, extractYouTubeId, uploadJob } from "@/lib/api";
 import type { JobRecord, PresetName } from "@/lib/types";
 import styles from "./AnalysisForm.module.css";
 
@@ -13,6 +13,8 @@ const YOUTUBE_URL_PATTERN =
   "https?://(www\\.|m\\.|music\\.)?(youtube\\.com|youtu\\.be|youtube-nocookie\\.com)/.+";
 const START_TIME_PATTERN = "^(\\d+(?:\\.\\d+)?|\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?)$";
 const DURATION_PATTERN = "^([3-9]|[1-9][0-9]|1[01][0-9]|120)$";
+
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 
 export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -35,6 +37,10 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
   const durationHintId = useId();
   const durationErrorId = useId();
   const renderVideoId = useId();
+  const sourceLegendId = useId();
+  const fileId = useId();
+  const fileHintId = useId();
+  const fileErrorId = useId();
 
   const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
 
@@ -44,6 +50,9 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
   const [preset, setPreset] = useState<PresetName>("default");
   const [device, setDevice] = useState<"auto" | "cpu" | "cuda">("auto");
   const [renderVideo, setRenderVideo] = useState(true);
+  const [sourceMode, setSourceMode] = useState<"youtube" | "file">("youtube");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   const [urlError, setUrlError] = useState(
     "Informe um link válido do YouTube (ex: https://www.youtube.com/watch?v=...).",
@@ -225,7 +234,11 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
     setSubmitSuccess(null);
     setInvalidFields({});
 
-    validateUrlCustom(youtubeUrl);
+    if (sourceMode === "youtube") validateUrlCustom(youtubeUrl);
+    if (sourceMode === "file" && !selectedFile) {
+      setFileError("Escolha um arquivo de vídeo.");
+      return;
+    }
     const form = formRef.current;
     if (!form) return;
 
@@ -246,14 +259,17 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
 
     setIsSubmitting(true);
     try {
-      const job = await createJob({
-        youtube_url: youtubeUrl.trim(),
+      const options = {
         start_time: startTime.trim(),
         duration_s: parsedDuration,
         preset,
         device,
         render_video: renderVideo,
-      });
+      };
+      const job =
+        sourceMode === "file" && selectedFile
+          ? await uploadJob(selectedFile, options)
+          : await createJob({ youtube_url: youtubeUrl.trim(), ...options });
       setSubmitSuccess(`Análise ${job.id} enviada para processamento.`);
       onJobCreated(job);
     } catch (err) {
@@ -267,6 +283,8 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
 
   const handleReset = () => {
     setYoutubeUrl("");
+    setSelectedFile(null);
+    setFileError(null);
     setStartTime("00:00:30");
     setDurationStr("15");
     setPreset("default");
@@ -301,6 +319,85 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
       <div ref={announcerRef} aria-live="polite" className="visually-hidden" />
 
       <form ref={formRef} onSubmit={handleSubmit} aria-labelledby={headingId}>
+        <fieldset className={styles.fieldset}>
+          <legend id={sourceLegendId} className={styles.legend}>
+            Origem do vídeo
+          </legend>
+          <div className={styles.radioList}>
+            <div className={styles.radioRow}>
+              <input
+                type="radio"
+                id={`${radioPrefix}-source-youtube`}
+                name="source"
+                value="youtube"
+                className={styles.radioInput}
+                checked={sourceMode === "youtube"}
+                onChange={() => setSourceMode("youtube")}
+              />
+              <label htmlFor={`${radioPrefix}-source-youtube`} className={styles.radioLabel}>
+                <strong>Link do YouTube</strong>
+              </label>
+            </div>
+            <div className={styles.radioRow}>
+              <input
+                type="radio"
+                id={`${radioPrefix}-source-file`}
+                name="source"
+                value="file"
+                className={styles.radioInput}
+                checked={sourceMode === "file"}
+                onChange={() => setSourceMode("file")}
+              />
+              <label htmlFor={`${radioPrefix}-source-file`} className={styles.radioLabel}>
+                <strong>Arquivo do computador</strong>
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        {sourceMode === "file" ? (
+          <div className={styles.formGroup}>
+            <label htmlFor={fileId} className={styles.label}>
+              Arquivo de vídeo{" "}
+              <span className={styles.requiredMark} aria-hidden="true">
+                *
+              </span>
+            </label>
+            <span id={fileHintId} className={styles.hint}>
+              MP4, MOV, MKV, AVI ou WEBM, até 2 GB. Envie apenas vídeos que você tem direito de analisar.
+            </span>
+            <input
+              id={fileId}
+              type="file"
+              accept="video/*,.mp4,.mov,.mkv,.avi,.webm"
+              className={styles.input}
+              aria-describedby={fileHintId}
+              aria-invalid={fileError ? "true" : "false"}
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                setSelectedFile(file);
+                if (!file) setFileError("Escolha um arquivo de vídeo.");
+                else if (file.size > MAX_UPLOAD_BYTES) setFileError("O arquivo passa do limite de 2 GB.");
+                else setFileError(null);
+              }}
+            />
+            {selectedFile && !fileError ? (
+              <span className={styles.hint}>
+                {selectedFile.name} ({(selectedFile.size / 1_000_000).toFixed(0)} MB)
+              </span>
+            ) : null}
+            {fileError ? (
+              <div id={fileErrorId} className={styles.errorMsg}>
+                <span role="img" aria-label="Erro">
+                  ❌
+                </span>{" "}
+                {fileError}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {sourceMode === "youtube" ? (
         <div className={styles.formGroup}>
           <label htmlFor={urlId} className={styles.label}>
             Link do YouTube{" "}
@@ -344,8 +441,9 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
             {urlError}
           </div>
         </div>
+        ) : null}
 
-        {previewVideoId ? (
+        {sourceMode === "youtube" && previewVideoId ? (
           <div className={styles.previewBox}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -563,7 +661,11 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
 
         <div className={styles.actions}>
           <button type="submit" className={styles.submitBtn} disabled={isSubmitting}>
-            {isSubmitting ? "Enviando análise..." : "Analisar vídeo do YouTube"}
+            {isSubmitting
+              ? "Enviando análise..."
+              : sourceMode === "file"
+                ? "Enviar e analisar vídeo"
+                : "Analisar vídeo do YouTube"}
           </button>
           <button type="button" className={styles.secondaryBtn} onClick={handleReset}>
             Limpar

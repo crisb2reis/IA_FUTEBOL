@@ -128,14 +128,16 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
             {job.preset === "high_recall" ? "Alta Precisão (1280px)" : "Rápido (640px)"}
           </p>
         </div>
-        <a
-          href={job.youtube_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={styles.ytLink}
-        >
-          Abrir vídeo no YouTube ↗
-        </a>
+        {job.youtube_url ? (
+          <a
+            href={job.youtube_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.ytLink}
+          >
+            Abrir vídeo no YouTube ↗
+          </a>
+        ) : null}
       </div>
 
       {isRunning ? (
