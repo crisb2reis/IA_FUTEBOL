@@ -160,6 +160,38 @@ class _TrackSpan:
     mean_lab: np.ndarray | None
 
 
+# Roles that describe a person on the pitch. The ball is excluded from role smoothing.
+PERSON_ROLES = ("player", "goalkeeper", "referee")
+
+
+def smooth_track_roles(frames_entities: list[list[TrackedEntity]]) -> None:
+    """Give each person track one role for the whole segment (majority vote, in place).
+
+    The detector labels each box independently, so the same person can flip between
+    ``player`` and ``referee`` from frame to frame. The tracker keeps one track id for that
+    person, which produced duplicated (segment, track) rows with two roles. Voting per track
+    makes the role stable; ties go to the role with the higher priority in PERSON_ROLES.
+    """
+    votes: dict[int, dict[str, int]] = {}
+    for ents in frames_entities:
+        for ent in ents:
+            if ent.role in PERSON_ROLES and ent.track_id >= 0:
+                track_votes = votes.setdefault(ent.track_id, {})
+                track_votes[ent.role] = track_votes.get(ent.role, 0) + 1
+
+    resolved: dict[int, str] = {}
+    for track_id, counts in votes.items():
+        resolved[track_id] = max(
+            counts,
+            key=lambda role: (counts[role], -PERSON_ROLES.index(role)),
+        )
+
+    for ents in frames_entities:
+        for ent in ents:
+            if ent.track_id in resolved and ent.role in PERSON_ROLES:
+                ent.role = resolved[ent.track_id]
+
+
 def _build_track_spans(
     seg_frames_entities: list[list[TrackedEntity]],
     seg_frame_indices: list[int],
