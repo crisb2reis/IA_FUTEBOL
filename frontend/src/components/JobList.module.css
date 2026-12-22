@@ -142,3 +142,16 @@
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+.fill {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  block-size: 100%;
+}
+
+.listFill {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  max-block-size: none;
+}

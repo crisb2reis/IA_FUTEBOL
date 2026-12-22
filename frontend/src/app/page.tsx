@@ -139,17 +139,23 @@ export default function HomePage() {
       ) : null}
 
       <main className={styles.workspace}>
-        <div className={styles.sidebar}>
-          <AnalysisForm onJobCreated={handleJobCreated} />
+        <aside className={styles.historyRail} aria-label="Histórico de análises">
           <JobList
+            fill
             jobs={jobs}
             selectedJobId={selectedJobId}
             onSelect={(id) => setSelectedJobId(id)}
             onDelete={handleDeleteJob}
           />
+        </aside>
+
+        <div className={styles.formArea}>
+          <AnalysisForm onJobCreated={handleJobCreated} />
         </div>
 
-        <AnalysisViewer key={selectedJob?.id ?? "empty"} job={selectedJob} />
+        <div className={styles.viewerArea}>
+          <AnalysisViewer key={selectedJob?.id ?? "empty"} job={selectedJob} />
+        </div>
       </main>
     </div>
   );
