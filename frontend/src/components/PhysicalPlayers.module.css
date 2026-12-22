@@ -10,6 +10,12 @@
   margin-block-end: 0.5rem;
 }
 
+.note {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  margin-block-end: 0.5rem;
+}
+
 .empty {
   color: var(--text-muted);
   font-size: 0.85rem;
