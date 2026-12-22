@@ -61,7 +61,9 @@ export function JobList({ jobs, selectedJobId, onSelect, onDelete }: JobListProp
                   aria-current={isSelected ? "true" : undefined}
                 >
                   <div className={styles.topRow}>
-                    <span className={styles.videoId}>yt:{job.video_id}</span>
+                    <span className={styles.videoId}>
+                      {job.source === "upload" ? `arquivo: ${job.upload_name ?? ""}` : `yt:${job.video_id}`}
+                    </span>
                     <span className={`${styles.statusPill} ${pillClass}`}>
                       <span aria-hidden="true">{meta.icon}</span> {meta.label}
                     </span>

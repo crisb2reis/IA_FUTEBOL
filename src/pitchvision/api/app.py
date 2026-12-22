@@ -12,13 +12,15 @@ from typing import Any, Literal
 from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from pitchvision.api.jobs import JobManager, JobRunner, summarize_tracks_parquet
 from pitchvision.api.schemas import (
+    MAX_UPLOAD_BYTES,
     CreateJobRequest,
     JobRecord,
     TracksSummaryResponse,
+    UploadJobRequest,
 )
 from pitchvision.export import (
     MatchRepository,
@@ -146,6 +148,67 @@ def create_app(
     @app.post("/api/jobs", response_model=JobRecord, status_code=status.HTTP_201_CREATED)
     def create_job(payload: CreateJobRequest) -> JobRecord:
         return manager.submit(payload)
+
+    @app.post("/api/jobs/upload", response_model=JobRecord, status_code=status.HTTP_201_CREATED)
+    async def create_upload_job(
+        request: Request,
+        filename: str = Query(..., min_length=1, max_length=255),
+        start_time: str = Query("00:00:00", max_length=32),
+        duration_s: float = Query(15.0, ge=3.0, le=120.0),
+        preset: Literal["default", "high_recall"] = Query("default"),
+        device: Literal["auto", "cpu", "cuda"] = Query("auto"),
+        render_video: bool = Query(True),
+    ) -> JobRecord:
+        """Receive a local video as the raw request body and queue its analysis.
+
+        The file is streamed to disk; metadata goes in the query string, so no multipart
+        dependency is needed.
+        """
+        try:
+            req = UploadJobRequest(
+                filename=filename,
+                start_time=start_time,
+                duration_s=duration_s,
+                preset=preset,
+                device=device,
+                render_video=render_video,
+            )
+        except ValidationError as exc:
+            message = exc.errors()[0]["msg"].removeprefix("Value error, ")
+            raise HTTPException(status_code=422, detail=message) from exc
+
+        job = manager.create_upload_job(req)
+        target = manager.upload_target(job.id, Path(req.filename).suffix)
+        written = 0
+        try:
+            with target.open("wb") as fh:
+                async for chunk in request.stream():
+                    written += len(chunk)
+                    if written > MAX_UPLOAD_BYTES:
+                        raise HTTPException(
+                            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                            detail="Arquivo maior que o limite de 2 GB.",
+                        )
+                    fh.write(chunk)
+            if written == 0:
+                raise HTTPException(
+                    status_code=422,
+                    detail="O arquivo enviado está vazio.",
+                )
+        except HTTPException as exc:
+            target.unlink(missing_ok=True)
+            manager.fail_upload_job(job.id, str(exc.detail))
+            raise
+        except OSError as exc:
+            target.unlink(missing_ok=True)
+            manager.fail_upload_job(job.id, f"Falha ao gravar o arquivo: {exc}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Falha ao salvar o arquivo no servidor.",
+            ) from exc
+
+        manager.start_upload_job(job.id)
+        return manager.get_job(job.id) or job
 
     @app.get("/api/jobs", response_model=list[JobRecord])
     def list_jobs() -> list[JobRecord]:

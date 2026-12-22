@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import parse_qs, urlparse
 
@@ -66,6 +67,21 @@ def extract_youtube_video_id(url: str) -> str:
     return video_id
 
 
+UPLOAD_EXTENSIONS = (".mp4", ".mov", ".mkv", ".avi", ".webm")
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024  # 2 GiB
+
+
+def validate_start_time(value: str) -> str:
+    raw = value.strip()
+    try:
+        sec = parse_timestamp_seconds(raw)
+    except ValueError as exc:
+        raise ValueError("Use formato HH:MM:SS, MM:SS ou segundos (ex: 00:01:30).") from exc
+    if sec < 0:
+        raise ValueError("O tempo inicial não pode ser negativo.")
+    return raw
+
+
 class CreateJobRequest(BaseModel):
     """Payload to enqueue a YouTube football analysis job."""
 
@@ -85,14 +101,33 @@ class CreateJobRequest(BaseModel):
     @field_validator("start_time")
     @classmethod
     def _validate_start_time(cls, value: str) -> str:
-        raw = value.strip()
-        try:
-            sec = parse_timestamp_seconds(raw)
-        except ValueError as exc:
-            raise ValueError("Use formato HH:MM:SS, MM:SS ou segundos (ex: 00:01:30).") from exc
-        if sec < 0:
-            raise ValueError("O tempo inicial não pode ser negativo.")
-        return raw
+        return validate_start_time(value)
+
+
+class UploadJobRequest(BaseModel):
+    """Metadata for a locally uploaded video (the file itself is sent as the request body)."""
+
+    filename: str = Field(..., min_length=1, max_length=255)
+    start_time: str = Field(default="00:00:00", max_length=32)
+    duration_s: float = Field(default=15.0, ge=3.0, le=120.0)
+    preset: PresetName = "default"
+    device: Literal["auto", "cpu", "cuda"] = "auto"
+    render_video: bool = True
+
+    @field_validator("filename")
+    @classmethod
+    def _validate_filename(cls, value: str) -> str:
+        name = value.strip()
+        if Path(name).suffix.lower() not in UPLOAD_EXTENSIONS:
+            raise ValueError(
+                "Formato não suportado. Envie um arquivo " + ", ".join(UPLOAD_EXTENSIONS) + "."
+            )
+        return name
+
+    @field_validator("start_time")
+    @classmethod
+    def _validate_start_time(cls, value: str) -> str:
+        return validate_start_time(value)
 
 
 class JobArtifacts(BaseModel):
@@ -109,8 +144,10 @@ class JobRecord(BaseModel):
     """Persisted representation of an analysis job."""
 
     id: str
-    youtube_url: str
-    video_id: str
+    youtube_url: str | None = None
+    video_id: str | None = None
+    source: Literal["youtube", "upload"] = "youtube"
+    upload_name: str | None = None
     start_time: str
     duration_s: float
     preset: PresetName
