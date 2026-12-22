@@ -131,7 +131,7 @@ export function TacticalMinimap({ tracks, pitchControl }: TacticalMinimapProps) 
               const cy = Math.max(1, Math.min(PITCH_W - 1, p.avg_y_2d ?? 0));
               return (
                 <circle
-                  key={`${p.segment_id}-${p.track_id}`}
+                  key={`${p.segment_id}-${p.track_id}-${p.role}`}
                   cx={cx}
                   cy={cy}
                   r={1.7}
