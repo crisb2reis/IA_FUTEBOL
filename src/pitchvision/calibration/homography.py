@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -290,5 +291,10 @@ def build_calibrator(
     ):
         return ManualAnchorCalibrator(config)
     if config.keypoints_model_path and config.mode in ("auto", "keypoints"):
+        if not Path(config.keypoints_model_path).is_file():
+            raise FileNotFoundError(
+                f"Pesos de keypoints do campo não encontrados em '{config.keypoints_model_path}'. "
+                "Coloque o arquivo nesse caminho ou ajuste calibration.keypoints_model_path."
+            )
         return KeypointHomographyCalibrator(surface=surface, config=config, device=device)
     return NullCalibrator()
