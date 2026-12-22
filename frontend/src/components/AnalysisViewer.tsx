@@ -394,27 +394,27 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
               download
               className={styles.downloadLink}
             >
-              ⬇️ Baixar Vídeo Anotado (.mp4)
+              <span aria-hidden="true">⬇️</span> Baixar Vídeo Anotado (.mp4)
             </a>
           ) : null}
           {parquetUrl ? (
             <a href={parquetUrl} download className={styles.downloadLink}>
-              ⬇️ Baixar Tracks (.parquet)
+              <span aria-hidden="true">⬇️</span> Baixar Tracks (.parquet)
             </a>
           ) : null}
           {summaryUrl ? (
             <a href={summaryUrl} download className={styles.downloadLink}>
-              ⬇️ Baixar Resumo (.json)
+              <span aria-hidden="true">⬇️</span> Baixar Resumo (.json)
             </a>
           ) : null}
           {reportCsvUrl ? (
             <a href={reportCsvUrl} download className={styles.downloadLink}>
-              📄 Baixar Relatório (.csv)
+              <span aria-hidden="true">📄</span> Baixar Relatório (.csv)
             </a>
           ) : null}
           {reportPdfUrl ? (
             <a href={reportPdfUrl} download className={styles.downloadLink}>
-              📑 Baixar Relatório (.pdf)
+              <span aria-hidden="true">📑</span> Baixar Relatório (.pdf)
             </a>
           ) : null}
         </div>
