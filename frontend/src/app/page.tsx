@@ -139,15 +139,14 @@ export default function HomePage() {
       ) : null}
 
       <main className={styles.workspace}>
-        <aside className={styles.historyRail} aria-label="Histórico de análises">
+        <section className={styles.historyRail} aria-label="Histórico de análises">
           <JobList
-            fill
             jobs={jobs}
             selectedJobId={selectedJobId}
             onSelect={(id) => setSelectedJobId(id)}
             onDelete={handleDeleteJob}
           />
-        </aside>
+        </section>
 
         <div className={styles.formArea}>
           <AnalysisForm onJobCreated={handleJobCreated} />

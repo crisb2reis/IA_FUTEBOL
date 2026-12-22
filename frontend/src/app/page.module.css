@@ -84,23 +84,20 @@
   font-weight: 700;
 }
 
-/* Three areas: history (left, sticky on wide screens), new analysis form, results viewer. */
+/* Top row: analysis history and new-analysis form side by side. Results take the full width below. */
 .workspace {
   display: grid;
-  grid-template-columns: 260px minmax(320px, 400px) minmax(0, 1fr);
-  grid-template-areas: "history form viewer";
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-areas:
+    "history form"
+    "viewer viewer";
   gap: 1.5rem;
   align-items: start;
 }
 
 .historyRail {
   grid-area: history;
-  position: sticky;
-  top: 1rem;
-  display: flex;
-  flex-direction: column;
-  max-block-size: calc(100vh - 2rem);
-  min-block-size: 0;
+  min-inline-size: 0;
 }
 
 .formArea {
@@ -113,27 +110,13 @@
   min-inline-size: 0;
 }
 
-@media (max-width: 1199px) {
-  .workspace {
-    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
-    grid-template-areas:
-      "form viewer"
-      "history viewer";
-  }
-
-  .historyRail {
-    position: static;
-    max-block-size: none;
-  }
-}
-
 @media (max-width: 960px) {
   .workspace {
     gap: 1rem;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      "form"
       "history"
+      "form"
       "viewer";
   }
 }
