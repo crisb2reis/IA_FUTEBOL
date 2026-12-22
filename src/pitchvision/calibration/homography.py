@@ -200,7 +200,12 @@ class KeypointHomographyCalibrator(PitchCalibrator):
         self.cfg = config
         self.device = device
         self.model = YOLO(config.keypoints_model_path)
-        self._canonical_pts = {kp.index: (kp.x_m, kp.y_m) for kp in surface.keypoints()}
+        from pitchvision.calibration.pitch_layouts import canonical_positions_m
+
+        surface_points = {kp.index: (kp.x_m, kp.y_m) for kp in surface.keypoints()}
+        self._canonical_pts = canonical_positions_m(
+            config.keypoint_layout, surface_points, surface.length_m, surface.width_m
+        )
         self._ema_matrix: np.ndarray | None = None
         self._cached_age: int = 0
 
