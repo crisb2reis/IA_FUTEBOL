@@ -277,6 +277,12 @@ def compute_shape_and_zones(
     result: dict[str, Any] = {}
 
     third_len = pitch_length_m / 3.0
+    # Players projected outside the pitch (spectators, extrapolated homography) would stretch
+    # the block extent to absurd values; they are excluded from the shape metrics.
+    on_pitch = (
+        players["x_2d"].between(0.0, pitch_length_m) & players["y_2d"].between(0.0, PITCH_WIDTH_M)
+    )
+    players = players[on_pitch]
     for team_id in (0, 1):
         tdf = players[players["team_id"] == team_id]
         if tdf.empty:
