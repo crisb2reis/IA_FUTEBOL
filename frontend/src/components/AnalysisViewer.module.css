@@ -335,3 +335,27 @@
     justify-content: center;
   }
 }
+
+/* 2D pitch video placed directly under the annotated player, kept in sync by AnalysisViewer. */
+.pitchPanel {
+  margin-block-start: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pitchPanelTitle {
+  align-self: stretch;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.pitchVideo {
+  width: min(100%, 460px);
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #1f5e2c;
+  display: block;
+}

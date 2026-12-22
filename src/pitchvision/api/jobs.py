@@ -152,11 +152,13 @@ class JobManager:
         jdir = self._job_dir(job_id)
         has_annotated = (jdir / "annotated.mp4").exists()
         has_source = (jdir / "source_clip.mp4").exists()
+        has_pitch = (jdir / "minimap.mp4").exists()
         has_summary = (jdir / "summary.json").exists()
         has_parquet = (jdir / "tracks.parquet").exists()
         return JobArtifacts(
             annotated_video_url=f"/api/jobs/{job_id}/video?kind=annotated" if has_annotated else None,
             source_video_url=f"/api/jobs/{job_id}/video?kind=source" if has_source else None,
+            pitch_video_url=f"/api/jobs/{job_id}/files/minimap.mp4" if has_pitch else None,
             summary_url=f"/api/jobs/{job_id}/files/summary.json" if has_summary else None,
             tracks_parquet_url=f"/api/jobs/{job_id}/files/tracks.parquet" if has_parquet else None,
             tracks_summary_url=f"/api/jobs/{job_id}/tracks" if has_parquet else None,

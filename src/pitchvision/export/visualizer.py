@@ -59,8 +59,14 @@ def render_annotated_frame(
     segment_id: int | None = None,
     homography_valid: bool = False,
     stats: dict[str, Any] | None = None,
+    pitch_panel: list[np.ndarray] | None = None,
 ) -> np.ndarray:
-    """Annotate a single frame with detections, track IDs, ball trail, and 2D minimap."""
+    """Annotate a single frame with detections, track IDs, ball trail, and 2D minimap.
+
+    When ``pitch_panel`` is given, the 2D pitch of this frame is appended to it (one image per call),
+    so it can be written to its own video. The pitch is drawn even when nothing is projected, so the
+    panel always has one frame per video frame.
+    """
     canvas = frame_bgr.copy()
     colors = _resolve_team_colors(team_colors_bgr, export_cfg)
     minimap_entities: list[MinimapEntity] = []
@@ -158,10 +164,21 @@ def render_annotated_frame(
         cv2.LINE_AA,
     )
 
+    pitch_width = min(export_cfg.minimap_width, canvas.shape[1] - 20)
+    if pitch_panel is not None:
+        pitch_panel.append(
+            surface.render_minimap(
+                width_px=pitch_width,
+                entities=minimap_entities if homography_valid else [],
+                ball_trail_m=list(ball_trail_m) if ball_trail_m else None,
+                team_colors_bgr=colors,
+            )
+        )
+
     # Picture-in-Picture 2D minimap in bottom-center (only when enabled; hidden when uncalibrated unless enabled)
     if export_cfg.show_minimap_overlay and (homography_valid or export_cfg.show_uncalibrated_minimap):
         minimap = surface.render_minimap(
-            width_px=min(export_cfg.minimap_width, canvas.shape[1] - 20),
+            width_px=pitch_width,
             entities=minimap_entities,
             ball_trail_m=list(ball_trail_m) if ball_trail_m else None,
             team_colors_bgr=colors,

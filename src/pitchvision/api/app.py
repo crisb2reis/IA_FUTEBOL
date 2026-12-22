@@ -31,6 +31,7 @@ from pitchvision.export import (
 
 _ALLOWED_DOWNLOAD_FILES = {
     "annotated.mp4": "video/mp4",
+    "minimap.mp4": "video/mp4",
     "source_clip.mp4": "video/mp4",
     "summary.json": "application/json",
     "tracks.parquet": "application/vnd.apache.parquet",

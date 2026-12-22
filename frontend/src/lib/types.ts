@@ -11,6 +11,7 @@ export type PresetName = "default" | "high_recall";
 export interface JobArtifacts {
   annotated_video_url: string | null;
   source_video_url: string | null;
+  pitch_video_url: string | null;
   summary_url: string | null;
   tracks_parquet_url: string | null;
   tracks_summary_url: string | null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { fetchJobTracks, resolveArtifactUrl } from "@/lib/api";
 import { EventsPanel } from "@/components/EventsPanel";
 import { ShapePanel } from "@/components/ShapePanel";
@@ -48,6 +48,44 @@ function stepIndex(status: JobStatus): number {
 
 export function AnalysisViewer({ job }: AnalysisViewerProps) {
   const headingId = useId();
+  const playerRef = useRef<HTMLVideoElement | null>(null);
+  const pitchRef = useRef<HTMLVideoElement | null>(null);
+
+  // Keep the 2D pitch video in step with the annotated player (play, pause, seek, speed, drift).
+  useEffect(() => {
+    const player = playerRef.current;
+    const pitch = pitchRef.current;
+    if (!player || !pitch) return;
+    const DRIFT_S = 0.15;
+    const align = () => {
+      if (Math.abs(pitch.currentTime - player.currentTime) > DRIFT_S) {
+        pitch.currentTime = player.currentTime;
+      }
+    };
+    const onPlay = () => {
+      align();
+      void pitch.play().catch(() => undefined);
+    };
+    const onPause = () => pitch.pause();
+    const onSeeked = () => {
+      pitch.currentTime = player.currentTime;
+    };
+    const onRate = () => {
+      pitch.playbackRate = player.playbackRate;
+    };
+    player.addEventListener("play", onPlay);
+    player.addEventListener("pause", onPause);
+    player.addEventListener("seeked", onSeeked);
+    player.addEventListener("timeupdate", align);
+    player.addEventListener("ratechange", onRate);
+    return () => {
+      player.removeEventListener("play", onPlay);
+      player.removeEventListener("pause", onPause);
+      player.removeEventListener("seeked", onSeeked);
+      player.removeEventListener("timeupdate", align);
+      player.removeEventListener("ratechange", onRate);
+    };
+  }, [job?.id, job?.artifacts.annotated_video_url, job?.artifacts.pitch_video_url]);
   const [resultTab, setResultTab] = useState<ResultTabId>("resumo");
   const [tracksState, setTracksState] = useState<{
     jobId: string | null;
@@ -107,6 +145,7 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
 
   const annotatedUrl = resolveArtifactUrl(job.artifacts.annotated_video_url);
   const sourceUrl = resolveArtifactUrl(job.artifacts.source_video_url);
+  const pitchUrl = resolveArtifactUrl(job.artifacts.pitch_video_url ?? null);
   // The player shows the annotated video; the original clip is only a fallback if it is missing.
   const activeVideoUrl = annotatedUrl ?? sourceUrl;
 
@@ -196,6 +235,7 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
           </div>
           <video
             key={activeVideoUrl}
+            ref={playerRef}
             src={activeVideoUrl}
             controls
             playsInline
@@ -204,6 +244,21 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
           >
             Seu navegador não suporta reprodução de vídeo HTML5.
           </video>
+          {pitchUrl ? (
+            <div className={styles.pitchPanel}>
+              <div className={styles.pitchPanelTitle}>Campo 2D (105 m × 68 m)</div>
+              <video
+                key={pitchUrl}
+                ref={pitchRef}
+                src={pitchUrl}
+                muted
+                playsInline
+                preload="auto"
+                aria-label="Campo 2D com as posições dos jogadores e da bola"
+                className={styles.pitchVideo}
+              />
+            </div>
+          ) : null}
           {annotatedUrl ? (
             <ul className={styles.videoLegend} aria-label="Legenda do vídeo anotado">
               <li>
@@ -217,10 +272,6 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
             </ul>
           ) : null}
         </div>
-      ) : null}
-
-      {job.status === "completed" && (tracks.length > 0 || analytics?.pitch_control) ? (
-        <TacticalMinimap tracks={tracks} pitchControl={analytics?.pitch_control} />
       ) : null}
 
       {job.status === "completed" ? (
@@ -400,6 +451,10 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
       {resultTab === "fisico" ? <LoadPanel load={analytics?.load} physical={analytics?.physical} /> : null}
 
       {resultTab === "tatica" ? <XtPanel xt={analytics?.expected_threat} /> : null}
+
+      {resultTab === "tatica" && (tracks.length > 0 || analytics?.pitch_control) ? (
+        <TacticalMinimap tracks={tracks} pitchControl={analytics?.pitch_control} />
+      ) : null}
 
       {resultTab === "tecnico" ? <TelemetryPanel telemetry={telemetry} /> : null}
 

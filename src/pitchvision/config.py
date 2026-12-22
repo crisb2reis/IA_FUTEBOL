@@ -205,6 +205,9 @@ class ExportConfig(BaseModel):
     # Draw the 2D pitch picture-in-picture inside the annotated video. Off by default: the
     # minimap is shown under the player in the web app instead.
     show_minimap_overlay: bool = False
+    # Write the 2D pitch as its own MP4 (minimap.mp4), frame-aligned with annotated.mp4, so the web app
+    # can show it outside the video.
+    pitch_panel_video: bool = True
     show_uncalibrated_minimap: bool = False
     ball_trail_length: int = Field(default=15, ge=0)
     ball_trail_max_jump_px: float = Field(default=160.0, ge=10.0)

@@ -280,6 +280,17 @@ class PitchVisionPipeline:
         writer: AnnotatedVideoWriter | None = None
         if annotated_path is not None:
             writer = AnnotatedVideoWriter(annotated_path, fps=fps, frame_size=(width, height))
+        pitch_writer: AnnotatedVideoWriter | None = None
+        blank_pitch: np.ndarray | None = None
+        if annotated_path is not None and self.cfg.export.pitch_panel_video:
+            blank_pitch = self.surface.render_minimap(
+                width_px=min(self.cfg.export.minimap_width, width - 20),
+                entities=[],
+            )
+            pitch_h, pitch_w = blank_pitch.shape[:2]
+            pitch_writer = AnnotatedVideoWriter(
+                out_dir / "minimap.mp4", fps=fps, frame_size=(pitch_w, pitch_h)
+            )
 
         prev_seg_id: int | None = None
         processed_wide_frames = 0
@@ -295,6 +306,8 @@ class PitchVisionPipeline:
                 if seg_id is None:
                     if writer is not None:
                         writer.write(frame)
+                    if pitch_writer is not None and blank_pitch is not None:
+                        pitch_writer.write(blank_pitch)
                     prev_seg_id = None
                     ball_trail_px.clear()
                     ball_trail_m.clear()
@@ -352,6 +365,7 @@ class PitchVisionPipeline:
                     frame_records.append(rec)
                     all_records.append(rec)
 
+                pitch_frames: list[np.ndarray] | None = [] if pitch_writer is not None else None
                 if writer is not None:
                     annotated = render_annotated_frame(
                         frame_bgr=frame,
@@ -363,14 +377,19 @@ class PitchVisionPipeline:
                         ball_trail_m=ball_trail_m,
                         segment_id=seg_id,
                         homography_valid=h_est.is_valid,
+                        pitch_panel=pitch_frames,
                     )
                     writer.write(annotated)
+                    if pitch_writer is not None and pitch_frames:
+                        pitch_writer.write(pitch_frames[0])
 
                 f_idx += 1
         finally:
             cap.release()
             if writer is not None:
                 writer.close()
+            if pitch_writer is not None:
+                pitch_writer.close()
         telemetry.record_stage("calibration_export", _time.perf_counter() - calib_export_t0)
 
         with telemetry.stage("export"):

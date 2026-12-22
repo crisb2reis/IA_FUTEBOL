@@ -135,6 +135,7 @@ class JobArtifacts(BaseModel):
 
     annotated_video_url: str | None = None
     source_video_url: str | None = None
+    pitch_video_url: str | None = None
     summary_url: str | None = None
     tracks_parquet_url: str | None = None
     tracks_summary_url: str | None = None
