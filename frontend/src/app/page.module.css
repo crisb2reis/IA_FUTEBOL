@@ -129,10 +129,26 @@
 
 @media (max-width: 960px) {
   .workspace {
+    gap: 1rem;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "form"
       "history"
       "viewer";
+  }
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 1rem 0.85rem 2rem;
+  }
+
+  .header {
+    margin-block-end: 1rem;
+    padding-block-end: 1rem;
+  }
+
+  .title {
+    font-size: 1.25rem;
   }
 }
