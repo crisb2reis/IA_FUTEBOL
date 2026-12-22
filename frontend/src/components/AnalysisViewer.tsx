@@ -8,6 +8,8 @@ import { LoadPanel } from "@/components/LoadPanel";
 import { XtPanel } from "@/components/XtPanel";
 import { TelemetryPanel } from "@/components/TelemetryPanel";
 import { CameraPanel } from "@/components/CameraPanel";
+import { PhysicalPlayers } from "@/components/PhysicalPlayers";
+import { formatKmh } from "@/lib/physical";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { TracksTable } from "./TracksTable";
 import { TacticalMinimap } from "./TacticalMinimap";
@@ -293,7 +295,7 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
                     {analytics.physical.total_distance_m.toFixed(0)} m
                   </div>
                   <div className={styles.kpiSub}>
-                    Pico {analytics.physical.max_speed_mps.toFixed(1)} m/s • Acel.{" "}
+                    Pico {formatKmh(analytics.physical.max_speed_mps)} • Acel.{" "}
                     {analytics.physical.max_accel_mps2.toFixed(1)} m/s²
                   </div>
                 </div>
@@ -376,6 +378,8 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
       {job.status === "completed" ? <XtPanel xt={analytics?.expected_threat} /> : null}
 
       {job.status === "completed" ? <TelemetryPanel telemetry={telemetry} /> : null}
+
+      {job.status === "completed" ? <PhysicalPlayers physical={analytics?.physical} /> : null}
 
       {job.status === "completed" ? <CameraPanel gate={summary?.camera_gate} /> : null}
 
