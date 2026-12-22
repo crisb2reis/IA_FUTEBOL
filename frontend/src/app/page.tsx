@@ -14,6 +14,8 @@ export default function HomePage() {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // The form starts open and folds away after a job is sent, so the results get the space.
+  const [formOpen, setFormOpen] = useState(true);
 
   const hasActiveJobs = jobs.some(
     (j) =>
@@ -56,6 +58,7 @@ export default function HomePage() {
     setActionError(null);
     setJobs((prev) => [job, ...prev.filter((j) => j.id !== job.id)]);
     setSelectedJobId(job.id);
+    setFormOpen(false);
     setBackendOnline(true);
   };
 
@@ -148,9 +151,21 @@ export default function HomePage() {
           />
         </section>
 
-        <div className={styles.formArea}>
-          <AnalysisForm onJobCreated={handleJobCreated} />
-        </div>
+        <details
+          className={styles.formArea}
+          open={formOpen}
+          onToggle={(event) => setFormOpen(event.currentTarget.open)}
+        >
+          <summary className={styles.formSummary}>
+            <span>Nova análise</span>
+            <span className={styles.formHint} aria-hidden="true">
+              {formOpen ? "Recolher" : "Expandir"}
+            </span>
+          </summary>
+          <div className={styles.formBody}>
+            <AnalysisForm onJobCreated={handleJobCreated} />
+          </div>
+        </details>
 
         <div className={styles.viewerArea}>
           <AnalysisViewer key={selectedJob?.id ?? "empty"} job={selectedJob} />
