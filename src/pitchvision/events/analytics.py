@@ -212,6 +212,20 @@ def compute_pass_summary(events: list[MatchEvent]) -> dict[str, Any]:
     return result
 
 
+def compute_defensive_summary(events: list[MatchEvent]) -> dict[str, Any]:
+    """Ball wins per team, reported as "desarmes" (M5).
+
+    A ``recovery`` is the ball changing from an opponent to this team, so it covers tackles,
+    interceptions and loose balls alike. It is not a tackle-only count.
+    """
+    result: dict[str, Any] = {}
+    for team_id in (0, 1):
+        result[f"team_{team_id}"] = {
+            "desarmes": sum(1 for e in events if e.event_type == "recovery" and e.team_id == team_id),
+        }
+    return result
+
+
 def summarize_events(
     records: list[Any],
     config: EventsConfig | None = None,
@@ -233,6 +247,7 @@ def summarize_events(
         "momentum": compute_momentum(events, final_third["entries"], duration_s=duration_s, config=cfg),
         "shots": compute_shot_summary(events),
         "pass_summary": compute_pass_summary(events),
+        "defensive_summary": compute_defensive_summary(events),
     }
     if cfg.enable_experimental_xg_xa:
         bundle["experimental_xg_xa"] = estimate_experimental_xg_xa(events)
