@@ -35,6 +35,38 @@
   color: var(--text-muted);
   font-size: 0.9rem;
   padding: 0.5rem 0.25rem;
+  margin: 0;
+}
+
+.emptyState {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: var(--bg-surface);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-weight: 600;
+}
+
+.emptyLink {
+  justify-self: start;
+  color: var(--brand-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.emptyLink:hover {
+  text-decoration: underline;
+}
+
+.emptyLink:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .button {
