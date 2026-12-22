@@ -50,6 +50,7 @@ from pitchvision.tracking import (
     filter_ball_outliers,
     interpolate_ball_tracks,
     resolve_device,
+    smooth_track_roles,
     stitch_player_tracks,
 )
 
@@ -212,6 +213,13 @@ class PitchVisionPipeline:
                                 role_samples.append(ent.role)
                                 torso_features[(f_idx, ent.track_id)] = lab_vec
                                 torso_roles[(f_idx, ent.track_id)] = ent.role
+
+                # One role per person track before stitching, so stitching and team votes agree.
+                smooth_track_roles(seg_frames_entities)
+                for f_idx, ents in zip(seg_frame_indices, seg_frames_entities):
+                    for ent in ents:
+                        if (f_idx, ent.track_id) in torso_roles:
+                            torso_roles[(f_idx, ent.track_id)] = ent.role
 
                 seg_ids = [seg.segment_id] * len(seg_frames_entities)
                 filter_ball_outliers(

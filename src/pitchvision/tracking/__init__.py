@@ -6,6 +6,7 @@ from pitchvision.tracking.tracker import (
     TrackedEntity,
     filter_ball_outliers,
     interpolate_ball_tracks,
+    smooth_track_roles,
     stitch_player_tracks,
 )
 
@@ -17,5 +18,6 @@ __all__ = [
     "filter_ball_outliers",
     "interpolate_ball_tracks",
     "resolve_device",
+    "smooth_track_roles",
     "stitch_player_tracks",
 ]
