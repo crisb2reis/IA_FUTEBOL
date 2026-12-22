@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +39,14 @@ def format_hhmmss(seconds: float) -> str:
     return f"{hrs:02d}:{mins:02d}:{secs:02d}.{ms:03d}"
 
 
+def _runtime_env() -> dict[str, str]:
+    """Environment for yt-dlp: the venv's bin folder goes first so the `deno` binary is found."""
+    env = dict(os.environ)
+    venv_bin = str(Path(sys.executable).parent)
+    env["PATH"] = venv_bin + os.pathsep + env.get("PATH", "")
+    return env
+
+
 def download_youtube_clip(
     url: str,
     output_path: str | Path,
@@ -62,10 +71,12 @@ def download_youtube_clip(
         "-m",
         "yt_dlp",
         "--no-playlist",
-        # yt-dlp only enables deno by default; without a JS runtime YouTube may
-        # hide formats and answer 403. Node is used when available.
+        # YouTube needs a JS runtime (deno) and the challenge solver. The solver is
+        # downloaded from GitHub by yt-dlp; without it formats fail with HTTP 403.
         "--js-runtimes",
-        "node",
+        "deno",
+        "--remote-components",
+        "ejs:github",
         "-f",
         cfg.format_selector,
         "--download-sections",
@@ -79,7 +90,7 @@ def download_youtube_clip(
         url,
     ]
     logger.info("Downloading YouTube clip section %s to %s", section, out)
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False, env=_runtime_env())
     if proc.returncode != 0 or not out.exists():
         raise RuntimeError(
             f"yt-dlp failed (code {proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}"
