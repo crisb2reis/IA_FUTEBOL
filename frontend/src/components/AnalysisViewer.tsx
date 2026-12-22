@@ -220,50 +220,51 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
         <>
           <div className={styles.kpiGrid}>
             <div className={styles.kpiCard}>
-              <div className={styles.kpiLabel}>Jogadores em campo</div>
+              <div className={styles.kpiLabel}>Jogadores por quadro</div>
               <div className={styles.kpiValue}>
                 {summary.median_players_per_frame !== undefined
-                  ? `~${Math.round(summary.median_players_per_frame)} por quadro`
+                  ? `~${Math.round(summary.median_players_per_frame)}`
                   : summary.unique_player_tracks}
               </div>
               <div className={styles.kpiSub}>
                 {summary.max_players_per_frame !== undefined
-                  ? `Máx. ${summary.max_players_per_frame} simultâneos • `
+                  ? `No máximo ${summary.max_players_per_frame} ao mesmo tempo. `
                   : ""}
-                {summary.unique_player_tracks} trajetórias contínuas (T1:{" "}
-                {summary.team_0_tracks ?? 0} • T2: {summary.team_1_tracks ?? 0})
+                {summary.unique_player_tracks} jogadores identificados (Time 1:{" "}
+                {summary.team_0_tracks ?? 0} • Time 2: {summary.team_1_tracks ?? 0})
               </div>
             </div>
 
             <div className={styles.kpiCard}>
-              <div className={styles.kpiLabel}>Detecção da bola</div>
+              <div className={styles.kpiLabel}>Bola localizada</div>
               <div className={styles.kpiValue}>
                 {(summary.ball_detection_rate * 100).toFixed(1)}%
               </div>
-              <div className={styles.kpiSub}>{summary.processed_frames} quadros analisados</div>
+              <div className={styles.kpiSub}>dos {summary.processed_frames} quadros analisados</div>
             </div>
 
             <div className={styles.kpiCard}>
-              <div className={styles.kpiLabel}>Homografia 2D válida</div>
+              <div className={styles.kpiLabel}>Campo calibrado</div>
               <div className={styles.kpiValue}>
                 {(summary.homography_valid_rate * 100).toFixed(1)}%
               </div>
               <div className={styles.kpiSub}>
-                {summary.wide_shot_segments} de {summary.total_segments} planos abertos
+                dos quadros com posição no campo ({summary.wide_shot_segments} de{" "}
+                {summary.total_segments} planos abertos)
               </div>
             </div>
 
             <div className={styles.kpiCard}>
-              <div className={styles.kpiLabel}>Registros salvos</div>
+              <div className={styles.kpiLabel}>Posições registradas</div>
               <div className={styles.kpiValue}>{summary.total_records}</div>
-              <div className={styles.kpiSub}>Parquet + JSON tático</div>
+              <div className={styles.kpiSub}>disponíveis nos arquivos para download</div>
             </div>
           </div>
 
           {possession ? (
             <div className={styles.possessionCard}>
               <div className={styles.possessionLabels}>
-                <span>Time 1 (estimativa de posse): {possession.team_0.toFixed(1)}%</span>
+                <span>Time 1 — posse estimada: {possession.team_0.toFixed(1)}%</span>
                 <span>Time 2: {possession.team_1.toFixed(1)}%</span>
               </div>
               <div className={styles.possessionBar} aria-hidden="true">
@@ -294,31 +295,30 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
             <div className={styles.kpiGrid} style={{ marginBlockStart: "0.75rem" }}>
               {analytics?.physical ? (
                 <div className={styles.kpiCard}>
-                  <div className={styles.kpiLabel}>Físico (estimado)</div>
+                  <div className={styles.kpiLabel}>Distância percorrida</div>
                   <div className={styles.kpiValue}>
                     {analytics.physical.total_distance_m.toFixed(0)} m
                   </div>
                   <div className={styles.kpiSub}>
-                    Pico {formatKmh(analytics.physical.max_speed_mps)} • Acel.{" "}
-                    {analytics.physical.max_accel_mps2.toFixed(1)} m/s²
+                    Velocidade máxima {formatKmh(analytics.physical.max_speed_mps)} • estimado
                   </div>
                 </div>
               ) : null}
               {analytics?.pitch_control ? (
                 <div className={styles.kpiCard}>
-                  <div className={styles.kpiLabel}>Pitch Control</div>
+                  <div className={styles.kpiLabel}>Controle do espaço</div>
                   <div className={styles.kpiValue}>
                     {analytics.pitch_control.team_0_pct.toFixed(1)}% /{" "}
                     {analytics.pitch_control.team_1_pct.toFixed(1)}%
                   </div>
                   <div className={styles.kpiSub}>
-                    Disputado: {analytics.pitch_control.contested_pct.toFixed(1)}%
+                    Área disputada: {analytics.pitch_control.contested_pct.toFixed(1)}% do campo
                   </div>
                 </div>
               ) : null}
               {analytics?.expected_threat ? (
                 <div className={styles.kpiCard}>
-                  <div className={styles.kpiLabel}>xT Progressão</div>
+                  <div className={styles.kpiLabel}>Ameaça criada (xT)</div>
                   <div className={styles.kpiValue}>
                     +{analytics.expected_threat.team_0.xt_positive_gain.toFixed(3)} / +
                     {analytics.expected_threat.team_1.xt_positive_gain.toFixed(3)}
@@ -328,11 +328,11 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
               ) : null}
               {telemetry ? (
                 <div className={styles.kpiCard}>
-                  <div className={styles.kpiLabel}>Performance</div>
-                  <div className={styles.kpiValue}>{telemetry.fps_effective.toFixed(1)} FPS</div>
+                  <div className={styles.kpiLabel}>Tempo de processamento</div>
+                  <div className={styles.kpiValue}>{telemetry.total_seconds.toFixed(0)} s</div>
                   <div className={styles.kpiSub}>
-                    {telemetry.total_seconds.toFixed(1)}s • {telemetry.device}
-                    {telemetry.gpu?.available ? " (GPU)" : ""}
+                    {telemetry.fps_effective.toFixed(1)} quadros/s •{" "}
+                    {telemetry.gpu?.available ? "GPU" : "processador"}
                   </div>
                 </div>
               ) : null}
