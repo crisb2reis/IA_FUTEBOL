@@ -153,6 +153,46 @@
   color: var(--brand-text);
 }
 
+.videoLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.videoLegend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.swatchT1,
+.swatchT2,
+.swatchMinimap {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+}
+
+.swatchT1 {
+  background: #288cff;
+}
+
+.swatchT2 {
+  background: #f04632;
+}
+
+.swatchMinimap {
+  background: transparent;
+  border: 2px dashed var(--text-muted);
+}
+
 .videoFrame {
   width: 100%;
   aspect-ratio: 16 / 9;
