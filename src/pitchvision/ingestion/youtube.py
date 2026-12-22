@@ -62,6 +62,10 @@ def download_youtube_clip(
         "-m",
         "yt_dlp",
         "--no-playlist",
+        # yt-dlp only enables deno by default; without a JS runtime YouTube may
+        # hide formats and answer 403. Node is used when available.
+        "--js-runtimes",
+        "node",
         "-f",
         cfg.format_selector,
         "--download-sections",
