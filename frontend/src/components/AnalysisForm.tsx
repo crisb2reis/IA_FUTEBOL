@@ -577,7 +577,7 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
         </div>
 
         <fieldset className={styles.fieldset}>
-          <legend className={styles.legend}>Perfil de detecção</legend>
+          <legend className={styles.legend}>Qualidade da análise</legend>
           <div className={styles.radioList}>
             <div className={styles.radioRow}>
               <input
@@ -590,9 +590,9 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
                 onChange={() => setPreset("default")}
               />
               <label htmlFor={`${radioPrefix}-preset-default`} className={styles.radioLabel}>
-                <strong>Rápido (640px • footballdetm2)</strong>
+                <strong>Rápida</strong>
                 <span className={styles.radioDesc}>
-                  Modelo especializado em futebol para jogadores, goleiros, árbitros e bola.
+                  Ideal para testes e vídeos em boa resolução. Processa mais rápido.
                 </span>
               </label>
             </div>
@@ -607,23 +607,25 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
                 onChange={() => setPreset("high_recall")}
               />
               <label htmlFor={`${radioPrefix}-preset-high-recall`} className={styles.radioLabel}>
-                <strong>Alta Precisão (1280px • YOLO11s)</strong>
+                <strong>Alta precisão</strong>
                 <span className={styles.radioDesc}>
-                  Melhor detecção de bola e jogadores distantes em planos abertos.
+                  Mais lenta. Melhor para jogadores distantes e bola pequena.
                 </span>
               </label>
             </div>
           </div>
         </fieldset>
 
+        <details className={styles.advanced}>
+        <summary className={styles.advancedSummary}>Opções avançadas</summary>
         <fieldset className={styles.fieldset}>
-          <legend className={styles.legend}>Aceleração de hardware</legend>
+          <legend className={styles.legend}>Processamento</legend>
           <div className={styles.radioList}>
             {(
               [
-                ["auto", "Automático", "Usa GPU CUDA se disponível, senão CPU."],
-                ["cpu", "CPU", "Força execução em processador."],
-                ["cuda", "GPU (CUDA)", "Exige placa NVIDIA com CUDA."],
+                ["auto", "Automático (recomendado)", "Usa a placa NVIDIA se houver; senão, o processador."],
+                ["cpu", "Processador", "Usa apenas o processador. Mais lento."],
+                ["cuda", "Placa NVIDIA (CUDA)", "Exige uma placa NVIDIA com CUDA instalada."],
               ] as const
             ).map(([val, title, desc]) => (
               <div key={val} className={styles.radioRow}>
@@ -655,9 +657,13 @@ export function AnalysisForm({ onJobCreated }: AnalysisFormProps) {
             onChange={(e) => setRenderVideo(e.target.checked)}
           />
           <label htmlFor={renderVideoId} className={styles.checkboxLabel}>
-            Gerar vídeo anotado com minimapa tático 2D (MP4 H.264)
+            Gerar vídeo com marcações e minimapa
+            <span className={styles.radioDesc}>
+              Leva mais tempo. Desmarque para obter apenas os números e os relatórios.
+            </span>
           </label>
         </div>
+        </details>
 
         <div className={styles.actions}>
           <button type="submit" className={styles.submitBtn} disabled={isSubmitting}>
