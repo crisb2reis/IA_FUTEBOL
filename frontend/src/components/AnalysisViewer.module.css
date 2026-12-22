@@ -234,3 +234,11 @@
 .downloadLink:hover {
   border-color: var(--brand);
 }
+
+.jobId {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin-block-start: 0.15rem;
+  overflow-wrap: anywhere;
+}
