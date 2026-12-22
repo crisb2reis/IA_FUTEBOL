@@ -10,6 +10,7 @@ import { TelemetryPanel } from "@/components/TelemetryPanel";
 import { CameraPanel } from "@/components/CameraPanel";
 import { PhysicalPlayers } from "@/components/PhysicalPlayers";
 import { HeatmapPanel } from "@/components/HeatmapPanel";
+import { PassSummary } from "@/components/PassSummary";
 import { formatKmh } from "@/lib/physical";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { TracksTable } from "./TracksTable";
@@ -387,6 +388,8 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
       {job.status === "completed" ? <CameraPanel gate={summary?.camera_gate} /> : null}
 
       {job.status === "completed" ? <EventsPanel events={summary?.events} /> : null}
+
+      {job.status === "completed" ? <PassSummary summary={summary?.events?.pass_summary} /> : null}
 
       {tracksError ? (
         <div className={styles.errorBox} role="alert" style={{ marginBlockStart: "1rem" }}>

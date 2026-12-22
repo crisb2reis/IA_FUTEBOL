@@ -192,6 +192,26 @@ def compute_shot_summary(events: list[MatchEvent]) -> dict[str, Any]:
     return result
 
 
+def compute_pass_summary(events: list[MatchEvent]) -> dict[str, Any]:
+    """Completed and incomplete passes per team, with the accuracy percentage (M4).
+
+    ``accuracy_pct`` is None when a team has no passes, so the UI shows "sem dados"
+    instead of 0%.
+    """
+    result: dict[str, Any] = {}
+    for team_id in (0, 1):
+        completed = sum(1 for e in events if e.event_type == "pass" and e.team_id == team_id)
+        incomplete = sum(1 for e in events if e.event_type == "pass_incomplete" and e.team_id == team_id)
+        total = completed + incomplete
+        result[f"team_{team_id}"] = {
+            "completed": completed,
+            "incomplete": incomplete,
+            "total": total,
+            "accuracy_pct": round(100.0 * completed / total, 1) if total else None,
+        }
+    return result
+
+
 def summarize_events(
     records: list[Any],
     config: EventsConfig | None = None,
@@ -212,6 +232,7 @@ def summarize_events(
         "final_third_entries": final_third,
         "momentum": compute_momentum(events, final_third["entries"], duration_s=duration_s, config=cfg),
         "shots": compute_shot_summary(events),
+        "pass_summary": compute_pass_summary(events),
     }
     if cfg.enable_experimental_xg_xa:
         bundle["experimental_xg_xa"] = estimate_experimental_xg_xa(events)

@@ -314,6 +314,20 @@ export interface EventsSummary {
   momentum?: MomentumSummary;
   final_third_entries?: FinalThirdEntries;
   shots?: ShotSummary;
+  pass_summary?: PassSummary;
+}
+
+export interface PassSummaryTeam {
+  completed: number;
+  incomplete: number;
+  total: number;
+  /** Null when the team has no passes. */
+  accuracy_pct: number | null;
+}
+
+export interface PassSummary {
+  team_0: PassSummaryTeam;
+  team_1: PassSummaryTeam;
 }
 
 export type EntryType = "pass" | "recovery" | "carry";
