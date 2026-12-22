@@ -9,6 +9,7 @@ import { XtPanel } from "@/components/XtPanel";
 import { TelemetryPanel } from "@/components/TelemetryPanel";
 import { CameraPanel } from "@/components/CameraPanel";
 import { PhysicalPlayers } from "@/components/PhysicalPlayers";
+import { HeatmapPanel } from "@/components/HeatmapPanel";
 import { formatKmh } from "@/lib/physical";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { TracksTable } from "./TracksTable";
@@ -380,6 +381,8 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
       {job.status === "completed" ? <TelemetryPanel telemetry={telemetry} /> : null}
 
       {job.status === "completed" ? <PhysicalPlayers physical={analytics?.physical} /> : null}
+
+      {job.status === "completed" ? <HeatmapPanel heatmap={analytics?.heatmap} /> : null}
 
       {job.status === "completed" ? <CameraPanel gate={summary?.camera_gate} /> : null}
 

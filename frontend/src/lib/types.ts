@@ -144,6 +144,25 @@ export interface AnalyticsSummary {
   };
   expected_threat?: ExpectedThreatSummary | null;
   load?: LoadSummary;
+  heatmap?: HeatmapSummary;
+}
+
+export interface HeatmapPlayer {
+  track_id: number;
+  team_id: number;
+  frames: number;
+  grid: number[][];
+}
+
+/** Occupancy counts per cell. Grids are indexed grid[row = y][col = x]. */
+export interface HeatmapSummary {
+  disclaimer?: string;
+  status: "ok" | "sem dados";
+  cell_m: number;
+  grid_shape: [number, number];
+  pitch_m: { length: number; width: number };
+  teams: { team_0: number[][] | null; team_1: number[][] | null };
+  players: HeatmapPlayer[];
 }
 
 export interface CameraGateSummary {
