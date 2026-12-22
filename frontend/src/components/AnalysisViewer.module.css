@@ -93,6 +93,22 @@
   color: var(--success);
 }
 
+/* Informative notices (capture quality, camera framing): amber, not an error. */
+.noticeBox {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.noticeBox strong {
+  display: block;
+  margin-block-end: 0.25rem;
+}
+
 .errorBox {
   padding: 1rem 1.15rem;
   border-radius: 12px;
