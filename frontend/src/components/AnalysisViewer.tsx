@@ -13,6 +13,7 @@ import { HeatmapPanel } from "@/components/HeatmapPanel";
 import { PassSummary } from "@/components/PassSummary";
 import { formatKmh } from "@/lib/physical";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
+import { analysisTitle, formatDateTime } from "@/lib/analysisTitle";
 import { TracksTable } from "./TracksTable";
 import { TacticalMinimap } from "./TacticalMinimap";
 import styles from "./AnalysisViewer.module.css";
@@ -121,12 +122,14 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
       <div className={styles.header}>
         <div>
           <h2 id={headingId} className={styles.title}>
-            Análise {job.id}
+            {analysisTitle(job)}
           </h2>
           <p className={styles.subtitle}>
-            Trecho {job.start_time} (+{job.duration_s.toFixed(0)}s) • Perfil{" "}
-            {job.preset === "high_recall" ? "Alta Precisão (1280px)" : "Rápido (640px)"}
+            {formatDateTime(job.created_at)} • Trecho {job.start_time} (+
+            {job.duration_s.toFixed(0)}s) •{" "}
+            {job.preset === "high_recall" ? "Alta precisão" : "Rápido"}
           </p>
+          <p className={styles.jobId}>ID {job.id}</p>
         </div>
         {job.youtube_url ? (
           <a
