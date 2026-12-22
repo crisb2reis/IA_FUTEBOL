@@ -116,6 +116,8 @@ class CalibrationConfig(BaseModel):
 
     mode: Literal["auto", "keypoints", "manual_anchors", "none"] = "auto"
     keypoints_model_path: str | None = None
+    # "surface": indices of our own surface keypoints. "pitchvision32": 32-point layout of an external model.
+    keypoint_layout: Literal["surface", "pitchvision32"] = "surface"
     keypoints_conf: float = Field(default=0.40, ge=0.05, le=1.0)
     min_keypoints: int = Field(default=4, ge=4)
     ransac_reproj_thresh_px: float = Field(default=12.0, gt=0.0)
