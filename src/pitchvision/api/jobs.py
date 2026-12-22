@@ -21,11 +21,12 @@ from pitchvision.api.schemas import (
     JobRecord,
     JobStatus,
     TrackAggregateRow,
+    UploadJobRequest,
     extract_youtube_video_id,
 )
 from pitchvision.config import AppConfig, load_config
 from pitchvision.export import transcode_to_h264
-from pitchvision.ingestion import download_youtube_clip
+from pitchvision.ingestion import cut_local_clip, download_youtube_clip, parse_timestamp_seconds
 from pitchvision.pipeline import PipelineResult, PitchVisionPipeline
 
 logger = logging.getLogger(__name__)
@@ -58,16 +59,30 @@ def default_job_runner(
 ) -> PipelineResult:
     """Download the requested YouTube clip, run PitchVision, and transcode for web."""
     cfg = _resolve_config_for_job(job)
-
-    update_status("downloading", f"Baixando trecho de {job.duration_s:.0f}s do YouTube...")
     clip_path = job_dir / "source_clip.mp4"
-    download_youtube_clip(
-        url=job.youtube_url,
-        output_path=clip_path,
-        start_time=job.start_time,
-        duration_s=job.duration_s,
-        config=cfg.ingestion,
-    )
+
+    if job.source == "upload":
+        uploads = sorted(job_dir.glob("upload.*"))
+        if not uploads:
+            raise RuntimeError("Arquivo enviado não encontrado para esta análise.")
+        update_status("processing", f"Preparando trecho de {job.duration_s:.0f}s do vídeo enviado...")
+        cut_local_clip(
+            uploads[0],
+            clip_path,
+            start_time_s=parse_timestamp_seconds(job.start_time),
+            duration_s=job.duration_s,
+        )
+    else:
+        if not job.youtube_url:
+            raise RuntimeError("Link do YouTube ausente nesta análise.")
+        update_status("downloading", f"Baixando trecho de {job.duration_s:.0f}s do YouTube...")
+        download_youtube_clip(
+            url=job.youtube_url,
+            output_path=clip_path,
+            start_time=job.start_time,
+            duration_s=job.duration_s,
+            config=cfg.ingestion,
+        )
 
     update_status("processing", "Analisando cortes de câmera, jogadores, bola e times...")
     pipeline = PitchVisionPipeline(cfg)
@@ -175,16 +190,26 @@ class JobManager:
             job.artifacts = self._build_artifacts(job.id)
             self._jobs[job.id] = job
 
+    @staticmethod
+    def _new_job_id() -> str:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        return f"{stamp}-{uuid.uuid4().hex[:6]}"
+
+    def _register(self, job: JobRecord) -> None:
+        with self._lock:
+            self._jobs[job.id] = job
+            self._persist_job(job)
+
     def submit(self, req: CreateJobRequest) -> JobRecord:
         now = _utc_now_iso()
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-        job_id = f"{stamp}-{uuid.uuid4().hex[:6]}"
+        job_id = self._new_job_id()
         video_id = extract_youtube_video_id(req.youtube_url)
 
         job = JobRecord(
             id=job_id,
             youtube_url=req.youtube_url,
             video_id=video_id,
+            source="youtube",
             start_time=req.start_time,
             duration_s=req.duration_s,
             preset=req.preset,
@@ -195,13 +220,52 @@ class JobManager:
             created_at=now,
             updated_at=now,
         )
-
-        with self._lock:
-            self._jobs[job_id] = job
-            self._persist_job(job)
-
+        self._register(job)
         self._executor.submit(self._execute_job, job_id)
         return job
+
+    def create_upload_job(self, req: UploadJobRequest) -> JobRecord:
+        """Register an upload job whose file is still being received; it does not run yet."""
+        now = _utc_now_iso()
+        job = JobRecord(
+            id=self._new_job_id(),
+            youtube_url=None,
+            video_id=None,
+            source="upload",
+            upload_name=req.filename,
+            start_time=req.start_time,
+            duration_s=req.duration_s,
+            preset=req.preset,
+            device=req.device,
+            render_video=req.render_video,
+            status="queued",
+            stage_message="Recebendo o arquivo enviado...",
+            created_at=now,
+            updated_at=now,
+        )
+        self._register(job)
+        self._job_dir(job.id).mkdir(parents=True, exist_ok=True)
+        return job
+
+    def upload_target(self, job_id: str, extension: str) -> Path:
+        return self._job_dir(job_id) / f"upload{extension.lower()}"
+
+    def start_upload_job(self, job_id: str) -> None:
+        """Queue an upload job once its file is complete."""
+        self._update_status(job_id, "queued", "Na fila aguardando processamento...")
+        self._executor.submit(self._execute_job, job_id)
+
+    def fail_upload_job(self, job_id: str, message: str) -> None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                return
+            job.status = "failed"
+            job.stage_message = "Falha ao receber o arquivo."
+            job.error = message
+            job.updated_at = _utc_now_iso()
+            job.artifacts = self._build_artifacts(job_id)
+            self._persist_job(job)
 
     def _update_status(self, job_id: str, status: JobStatus, message: str) -> None:
         with self._lock:

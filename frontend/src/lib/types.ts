@@ -200,8 +200,11 @@ export interface JobSummary {
 
 export interface JobRecord {
   id: string;
-  youtube_url: string;
-  video_id: string;
+  /** Null for jobs created from an uploaded file. */
+  youtube_url: string | null;
+  video_id: string | null;
+  source: "youtube" | "upload";
+  upload_name: string | null;
   start_time: string;
   duration_s: number;
   preset: PresetName;

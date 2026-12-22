@@ -106,6 +106,33 @@ export async function createJob(payload: CreateJobPayload): Promise<JobRecord> {
   return (await res.json()) as JobRecord;
 }
 
+export interface UploadJobOptions {
+  start_time: string;
+  duration_s: number;
+  preset: CreateJobPayload["preset"];
+  device: CreateJobPayload["device"];
+  render_video: boolean;
+}
+
+/** Sends a local video as the raw request body; the metadata goes in the query string. */
+export async function uploadJob(file: File, options: UploadJobOptions): Promise<JobRecord> {
+  const query = new URLSearchParams({
+    filename: file.name,
+    start_time: options.start_time,
+    duration_s: String(options.duration_s),
+    preset: options.preset,
+    device: options.device,
+    render_video: String(options.render_video),
+  });
+  const res = await fetch(`${getApiBaseUrl()}/api/jobs/upload?${query.toString()}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: file,
+  });
+  if (!res.ok) throw new Error(await parseErrorDetail(res));
+  return (await res.json()) as JobRecord;
+}
+
 export async function getJob(jobId: string): Promise<JobRecord> {
   const res = await fetch(`${getApiBaseUrl()}/api/jobs/${encodeURIComponent(jobId)}`, {
     cache: "no-store",
