@@ -213,6 +213,22 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
           >
             Seu navegador não suporta reprodução de vídeo HTML5.
           </video>
+          {videoKind === "annotated" && annotatedUrl ? (
+            <ul className={styles.videoLegend} aria-label="Legenda do vídeo anotado">
+              <li>
+                <span className={styles.swatchT1} aria-hidden="true" />
+                Time 1 (azul)
+              </li>
+              <li>
+                <span className={styles.swatchT2} aria-hidden="true" />
+                Time 2 (vermelho)
+              </li>
+              <li>
+                <span className={styles.swatchMinimap} aria-hidden="true" />
+                Minimapa 2D no centro inferior (aparece quando o campo está calibrado)
+              </li>
+            </ul>
+          ) : null}
         </div>
       ) : null}
 
