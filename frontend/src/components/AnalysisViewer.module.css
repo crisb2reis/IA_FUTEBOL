@@ -164,7 +164,7 @@
 
 .kpiGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 0.85rem;
   margin-block-start: 1.25rem;
 }
@@ -182,10 +182,16 @@
   font-weight: 600;
 }
 
+/* Values stay on one line; the font shrinks a little with long values instead of wrapping. */
 .kpiValue {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
   margin-block-start: 0.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .kpiSub {
