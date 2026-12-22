@@ -280,8 +280,8 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
           ) : null}
 
           {framingWarnings.length > 0 ? (
-            <div className={styles.errorBox} role="note" style={{ marginBlockStart: "0.75rem" }}>
-              <strong>Avisos de enquadramento / câmera:</strong>
+            <div className={styles.noticeBox} role="note" style={{ marginBlockStart: "0.75rem" }}>
+              <strong>Atenção: a qualidade do vídeo pode limitar algumas métricas</strong>
               <ul style={{ margin: "0.35rem 0 0 1.2rem" }}>
                 {framingWarnings.map((warn, idx) => (
                   <li key={idx}>{warn}</li>
