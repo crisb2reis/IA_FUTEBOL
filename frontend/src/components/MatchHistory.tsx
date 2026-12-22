@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getMatch, listMatches, registerMatch, reprocessMatch } from "@/lib/api";
 import type { MatchRecord, RegisterMatchPayload } from "@/lib/types";
@@ -161,7 +162,16 @@ export function MatchHistory() {
         ) : null}
 
         {matches.length === 0 && !loadError ? (
-          <p className={styles.empty}>Nenhuma partida cadastrada ainda.</p>
+          <div className={styles.emptyState}>
+            <p className={styles.emptyTitle}>Nenhuma partida cadastrada ainda</p>
+            <p className={styles.empty}>
+              Partidas aparecem aqui depois de analisadas. Envie um vídeo na página inicial para
+              começar, ou cadastre uma partida manualmente se já tiver os dados.
+            </p>
+            <Link href="/" className={styles.emptyLink}>
+              Analisar um vídeo
+            </Link>
+          </div>
         ) : (
           <ul className={styles.list} aria-label="Lista de partidas">
             {matches.map((m) => (
