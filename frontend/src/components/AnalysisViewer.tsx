@@ -14,6 +14,7 @@ import { PassSummary } from "@/components/PassSummary";
 import { formatKmh } from "@/lib/physical";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { analysisTitle, formatDateTime } from "@/lib/analysisTitle";
+import { ResultTabs, type ResultTab } from "./ResultTabs";
 import { TracksTable } from "./TracksTable";
 import { TacticalMinimap } from "./TacticalMinimap";
 import styles from "./AnalysisViewer.module.css";
@@ -29,6 +30,17 @@ const PIPELINE_STEPS: { key: JobStatus; label: string }[] = [
   { key: "completed", label: "4. Concluído" },
 ];
 
+type ResultTabId = "resumo" | "tatica" | "fisico" | "eventos" | "tecnico" | "arquivos";
+
+const RESULT_TABS: ResultTab<ResultTabId>[] = [
+  { id: "resumo", label: "Resumo" },
+  { id: "tatica", label: "Tática" },
+  { id: "fisico", label: "Físico" },
+  { id: "eventos", label: "Eventos" },
+  { id: "tecnico", label: "Técnico" },
+  { id: "arquivos", label: "Arquivos" },
+];
+
 function stepIndex(status: JobStatus): number {
   if (status === "queued") return -1;
   return PIPELINE_STEPS.findIndex((s) => s.key === status);
@@ -37,6 +49,7 @@ function stepIndex(status: JobStatus): number {
 export function AnalysisViewer({ job }: AnalysisViewerProps) {
   const headingId = useId();
   const [videoKind, setVideoKind] = useState<"annotated" | "source">("annotated");
+  const [resultTab, setResultTab] = useState<ResultTabId>("resumo");
   const [tracksState, setTracksState] = useState<{
     jobId: string | null;
     rows: TrackAggregateRow[];
@@ -235,7 +248,20 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
         </div>
       ) : null}
 
-      {summary ? (
+      {job.status === "completed" ? (
+        <>
+          <ResultTabs
+            idPrefix={headingId}
+            tabs={RESULT_TABS}
+            active={resultTab}
+            onChange={setResultTab}
+          />
+          <div
+            role="tabpanel"
+            id={`${headingId}-panel`}
+            aria-labelledby={`${headingId}-tab-${resultTab}`}
+          >
+      {resultTab === "resumo" && summary ? (
         <>
           <div className={styles.kpiGrid}>
             <div className={styles.kpiCard}>
@@ -360,7 +386,7 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
         </>
       ) : null}
 
-      {job.status === "completed" ? (
+      {resultTab === "arquivos" ? (
         <div className={styles.downloadsRow}>
           {annotatedUrl ? (
             <a
@@ -394,35 +420,38 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
         </div>
       ) : null}
 
-      {job.status === "completed" ? <ShapePanel shape={analytics?.shape_and_zones} /> : null}
+      {resultTab === "tatica" ? <ShapePanel shape={analytics?.shape_and_zones} /> : null}
 
-      {job.status === "completed" ? <LoadPanel load={analytics?.load} physical={analytics?.physical} /> : null}
+      {resultTab === "fisico" ? <LoadPanel load={analytics?.load} physical={analytics?.physical} /> : null}
 
-      {job.status === "completed" ? <XtPanel xt={analytics?.expected_threat} /> : null}
+      {resultTab === "tatica" ? <XtPanel xt={analytics?.expected_threat} /> : null}
 
-      {job.status === "completed" ? <TelemetryPanel telemetry={telemetry} /> : null}
+      {resultTab === "tecnico" ? <TelemetryPanel telemetry={telemetry} /> : null}
 
-      {job.status === "completed" ? <PhysicalPlayers physical={analytics?.physical} /> : null}
+      {resultTab === "fisico" ? <PhysicalPlayers physical={analytics?.physical} /> : null}
 
-      {job.status === "completed" ? <HeatmapPanel heatmap={analytics?.heatmap} /> : null}
+      {resultTab === "fisico" ? <HeatmapPanel heatmap={analytics?.heatmap} /> : null}
 
-      {job.status === "completed" ? <CameraPanel gate={summary?.camera_gate} /> : null}
+      {resultTab === "tecnico" ? <CameraPanel gate={summary?.camera_gate} /> : null}
 
-      {job.status === "completed" ? <EventsPanel events={summary?.events} /> : null}
+      {resultTab === "eventos" ? <EventsPanel events={summary?.events} /> : null}
 
-      {job.status === "completed" ? <PassSummary summary={summary?.events?.pass_summary} defensive={summary?.events?.defensive_summary} /> : null}
+      {resultTab === "eventos" ? <PassSummary summary={summary?.events?.pass_summary} defensive={summary?.events?.defensive_summary} /> : null}
 
-      {tracksError ? (
+      {resultTab === "tecnico" && tracksError ? (
         <div className={styles.errorBox} role="alert" style={{ marginBlockStart: "1rem" }}>
           {tracksError}
         </div>
       ) : null}
 
-      {tracks.length > 0 || analytics?.pitch_control ? (
+      {resultTab === "tatica" && (tracks.length > 0 || analytics?.pitch_control) ? (
         <TacticalMinimap tracks={tracks} pitchControl={analytics?.pitch_control} />
       ) : null}
 
-      {tracks.length > 0 ? <TracksTable rows={tracks} /> : null}
+      {resultTab === "tecnico" && tracks.length > 0 ? <TracksTable rows={tracks} /> : null}
+          </div>
+        </>
+      ) : null}
     </section>
   );
 }
