@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { fetchJobTracks, resolveArtifactUrl } from "@/lib/api";
 import { EventsPanel } from "@/components/EventsPanel";
 import { ShapePanel } from "@/components/ShapePanel";
@@ -48,6 +48,7 @@ function stepIndex(status: JobStatus): number {
 
 export function AnalysisViewer({ job }: AnalysisViewerProps) {
   const headingId = useId();
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [videoKind, setVideoKind] = useState<"annotated" | "source">("annotated");
   const [resultTab, setResultTab] = useState<ResultTabId>("resumo");
   const [tracksState, setTracksState] = useState<{
@@ -221,6 +222,7 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
           </div>
           <video
             key={activeVideoUrl}
+            ref={videoRef}
             src={activeVideoUrl}
             controls
             playsInline
@@ -445,7 +447,12 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
       ) : null}
 
       {resultTab === "tatica" && (tracks.length > 0 || analytics?.pitch_control) ? (
-        <TacticalMinimap tracks={tracks} pitchControl={analytics?.pitch_control} />
+        <TacticalMinimap
+          jobId={job.id}
+          videoRef={videoRef}
+          tracks={tracks}
+          pitchControl={analytics?.pitch_control}
+        />
       ) : null}
 
       {resultTab === "tecnico" && tracks.length > 0 ? <TracksTable rows={tracks} /> : null}
