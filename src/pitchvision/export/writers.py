@@ -70,6 +70,48 @@ def _count_unique_segment_tracks(df: pd.DataFrame) -> int:
     return len(df[["segment_id", "track_id"]].drop_duplicates())
 
 
+def compute_calibration_coverage(
+    df: pd.DataFrame,
+    warn_threshold: float = 0.5,
+) -> dict[str, Any]:
+    """Share of frames with a valid homography, in total and per segment.
+
+    The denominator is the set of frames that appear in ``df`` (frames with no detected
+    entity write no rows, so they are not counted). A coverage of ``None`` means there is
+    no data and must be shown as "sem dados", never as 0%.
+    """
+    frame_valid = pd.DataFrame(columns=["segment_id", "frame_id", "valid"])
+    if not df.empty and {"segment_id", "frame_id", "homography_valid"}.issubset(df.columns):
+        frame_valid = (
+            df.assign(_valid=df["homography_valid"].astype(bool))
+            .groupby(["segment_id", "frame_id"], sort=True)["_valid"]
+            .any()
+            .reset_index(name="valid")
+        )
+
+    def _block(frames_df: pd.DataFrame) -> dict[str, Any]:
+        n_frames = int(len(frames_df))
+        n_valid = int(frames_df["valid"].sum()) if n_frames else 0
+        return {
+            "frames": n_frames,
+            "valid_frames": n_valid,
+            "coverage": round(n_valid / n_frames, 4) if n_frames else None,
+        }
+
+    total = _block(frame_valid)
+    segments: list[dict[str, Any]] = []
+    for seg_id, seg_df in frame_valid.groupby("segment_id", sort=True):
+        segments.append({"segment_id": int(seg_id), **_block(seg_df)})
+
+    low = total["coverage"] is not None and total["coverage"] < warn_threshold
+    return {
+        "total": total,
+        "segments": segments,
+        "warn_threshold": float(warn_threshold),
+        "low": bool(low),
+    }
+
+
 def compute_summary_metrics(
     records: list[TrackRecord],
     total_segments: int,
@@ -78,6 +120,7 @@ def compute_summary_metrics(
     min_track_frames: int = 10,
     analytics_config: Any | None = None,
     events_config: Any | None = None,
+    calibration_warn_threshold: float = 0.5,
 ) -> dict[str, Any]:
     """Compute high-level tactical & pipeline health metrics from track records."""
     if not records:
@@ -95,6 +138,9 @@ def compute_summary_metrics(
             "team_1_tracks": 0,
             "ball_detection_rate": 0.0,
             "homography_valid_rate": 0.0,
+            "calibration_coverage": compute_calibration_coverage(
+                pd.DataFrame(), calibration_warn_threshold
+            ),
             "team_possession_proxy_pct": None,
         }
 
@@ -148,6 +194,7 @@ def compute_summary_metrics(
         ),
         "ball_detection_rate": round(ball_rate, 4),
         "homography_valid_rate": round(h_rate, 4),
+        "calibration_coverage": compute_calibration_coverage(df, calibration_warn_threshold),
         "team_possession_proxy_pct": possession_proxy,
     }
     if analytics_config is not None:

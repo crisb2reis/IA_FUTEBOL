@@ -387,6 +387,7 @@ class PitchVisionPipeline:
                 min_track_frames=self.cfg.tracking.min_track_frames,
                 analytics_config=self.cfg.analytics,
                 events_config=self.cfg.events,
+                calibration_warn_threshold=self.cfg.calibration.min_coverage_warn,
             )
             _, framing_warnings = classify_framing_warnings(
                 total_segments=len(segments),

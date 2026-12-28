@@ -76,6 +76,7 @@ def reprocess_from_parquet(
         min_track_frames=cfg.tracking.min_track_frames,
         analytics_config=cfg.analytics,
         events_config=cfg.events,
+        calibration_warn_threshold=cfg.calibration.min_coverage_warn,
     )
     summary["reprocessed_from_parquet"] = str(src_pq)
 
