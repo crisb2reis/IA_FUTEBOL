@@ -44,6 +44,7 @@ O modelo tem as classes `player`, `goalkeeper`, `referee`, `ball` e `other`; a c
 pip install -e ".[weights]"
 python scripts/download_weights.py --hf-repo <org/repo> --filename best.pt
 ```
+Para trocar ou ajustar o modelo de detecção, veja o [guia de ajuste do modelo](docs/guia-ajuste-modelo.md).
 
 ### Interface Web (Next.js + FastAPI)
 Instale as dependências extras da API e do frontend:
