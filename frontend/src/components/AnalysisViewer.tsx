@@ -12,6 +12,7 @@ import { PhysicalPlayers } from "@/components/PhysicalPlayers";
 import { HeatmapPanel } from "@/components/HeatmapPanel";
 import { PassSummary } from "@/components/PassSummary";
 import { formatKmh } from "@/lib/physical";
+import { coverageLabel, isLowCoverage } from "@/lib/calibration";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { analysisTitle, formatDateTime } from "@/lib/analysisTitle";
 import { ResultTabs, type ResultTab } from "./ResultTabs";
@@ -432,7 +433,9 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
 
       {resultTab === "fisico" ? <HeatmapPanel heatmap={analytics?.heatmap} /> : null}
 
-      {resultTab === "tecnico" ? <CameraPanel gate={summary?.camera_gate} /> : null}
+      {resultTab === "tecnico" ? (
+        <CameraPanel gate={summary?.camera_gate} coverage={summary?.calibration_coverage} />
+      ) : null}
 
       {resultTab === "eventos" ? <EventsPanel events={summary?.events} /> : null}
 
@@ -441,6 +444,21 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
       {resultTab === "tecnico" && tracksError ? (
         <div className={styles.errorBox} role="alert" style={{ marginBlockStart: "1rem" }}>
           {tracksError}
+        </div>
+      ) : null}
+
+      {resultTab === "tatica" && summary?.calibration_coverage ? (
+        <div style={{ marginBlockStart: "0.75rem" }}>
+          <p className={styles.kpiSub}>
+            Cobertura de calibração: {coverageLabel(summary.calibration_coverage)}
+          </p>
+          {isLowCoverage(summary.calibration_coverage) ? (
+            <div className={styles.noticeBox} role="note" style={{ marginBlockStart: "0.5rem" }}>
+              <strong>O minimapa pode estar incompleto</strong>
+              A calibração do campo cobre apenas {coverageLabel(summary.calibration_coverage)} dos quadros
+              (limite de aviso: {Math.round(summary.calibration_coverage.warn_threshold * 100)}%).
+            </div>
+          ) : null}
         </div>
       ) : null}
 
