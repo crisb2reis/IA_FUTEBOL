@@ -11,6 +11,7 @@ import { CameraPanel } from "@/components/CameraPanel";
 import { PhysicalPlayers } from "@/components/PhysicalPlayers";
 import { HeatmapPanel } from "@/components/HeatmapPanel";
 import { PassSummary } from "@/components/PassSummary";
+import { TrechoEstimates } from "@/components/TrechoEstimates";
 import { formatKmh } from "@/lib/physical";
 import type { JobRecord, JobStatus, TrackAggregateRow } from "@/lib/types";
 import { analysisTitle, formatDateTime } from "@/lib/analysisTitle";
@@ -125,7 +126,6 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
 
   const currentIdx = stepIndex(job.status);
   const summary = job.summary;
-  const possession = summary?.team_possession_proxy_pct;
   const telemetry = summary?.telemetry;
   const analytics = summary?.analytics;
   const framingWarnings = summary?.framing_warnings ?? summary?.camera_gate?.warnings ?? [];
@@ -306,24 +306,7 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
             </div>
           </div>
 
-          {possession ? (
-            <div className={styles.possessionCard}>
-              <div className={styles.possessionLabels}>
-                <span>Time 1 — posse estimada: {possession.team_0.toFixed(1)}%</span>
-                <span>Time 2: {possession.team_1.toFixed(1)}%</span>
-              </div>
-              <div className={styles.possessionBar} aria-hidden="true">
-                <div
-                  className={styles.team0Bar}
-                  style={{ width: `${possession.team_0}%` }}
-                />
-                <div
-                  className={styles.team1Bar}
-                  style={{ width: `${possession.team_1}%` }}
-                />
-              </div>
-            </div>
-          ) : null}
+          {summary ? <TrechoEstimates summary={summary} /> : null}
 
           {framingWarnings.length > 0 ? (
             <div className={styles.noticeBox} role="note" style={{ marginBlockStart: "0.75rem" }}>
@@ -345,7 +328,7 @@ export function AnalysisViewer({ job }: AnalysisViewerProps) {
                     {analytics.physical.total_distance_m.toFixed(0)} m
                   </div>
                   <div className={styles.kpiSub}>
-                    Velocidade máxima {formatKmh(analytics.physical.max_speed_mps)} • estimado
+                    Velocidade máxima {formatKmh(analytics.physical.max_speed_mps)} • estimado para este trecho
                   </div>
                 </div>
               ) : null}
