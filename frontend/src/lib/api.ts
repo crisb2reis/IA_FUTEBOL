@@ -3,6 +3,7 @@ import type {
   HealthResponse,
   JobRecord,
   MatchRecord,
+  PositionsResponse,
   RegisterMatchPayload,
   TracksSummaryResponse,
 } from "./types";
@@ -157,6 +158,22 @@ export async function fetchJobTracks(jobId: string): Promise<TracksSummaryRespon
   );
   if (!res.ok) throw new Error(await parseErrorDetail(res));
   return (await res.json()) as TracksSummaryResponse;
+}
+
+export async function fetchJobPositions(
+  jobId: string,
+  opts: { startS?: number; endS?: number; stride?: number } = {},
+): Promise<PositionsResponse> {
+  const params = new URLSearchParams();
+  if (opts.startS !== undefined) params.set("start_s", opts.startS.toFixed(3));
+  if (opts.endS !== undefined) params.set("end_s", opts.endS.toFixed(3));
+  params.set("stride", String(opts.stride ?? 1));
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/jobs/${encodeURIComponent(jobId)}/positions?${params.toString()}`,
+    { cache: "no-store" },
+  );
+  if (!res.ok) throw new Error(await parseErrorDetail(res));
+  return (await res.json()) as PositionsResponse;
 }
 
 export async function listMatches(): Promise<MatchRecord[]> {
