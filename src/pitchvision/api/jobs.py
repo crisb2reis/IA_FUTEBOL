@@ -20,6 +20,7 @@ from pitchvision.api.schemas import (
     JobArtifacts,
     JobRecord,
     JobStatus,
+    PositionPoint,
     TrackAggregateRow,
     UploadJobRequest,
     extract_youtube_video_id,
@@ -127,6 +128,53 @@ def summarize_tracks_parquet(parquet_path: Path) -> list[TrackAggregateRow]:
 
     rows.sort(key=lambda r: (-r.frames_seen, r.segment_id, r.track_id))
     return rows
+
+
+def load_position_points(
+    parquet_path: Path,
+    start_s: float | None = None,
+    end_s: float | None = None,
+    stride: int = 1,
+) -> list[PositionPoint]:
+    """Per-frame projected positions from tracks.parquet.
+
+    Rows without a valid 2D projection are dropped, never converted to zero.
+    ``stride`` keeps one frame every ``stride`` frame ids (1 keeps all frames).
+    """
+    if stride < 1:
+        raise ValueError("stride deve ser >= 1")
+    if not parquet_path.exists():
+        return []
+
+    df = pd.read_parquet(
+        parquet_path,
+        columns=["frame_id", "timestamp_s", "track_id", "role", "team_id", "x_2d", "y_2d", "in_bounds"],
+    )
+    if df.empty:
+        return []
+
+    df = df.dropna(subset=["x_2d", "y_2d"])
+    if start_s is not None:
+        df = df[df["timestamp_s"] >= start_s]
+    if end_s is not None:
+        df = df[df["timestamp_s"] <= end_s]
+    if stride > 1:
+        df = df[df["frame_id"] % stride == 0]
+
+    df = df.sort_values(["frame_id", "track_id"])
+    return [
+        PositionPoint(
+            frame_id=int(r.frame_id),
+            timestamp_s=round(float(r.timestamp_s), 4),
+            track_id=int(r.track_id),
+            role=str(r.role),
+            team_id=int(r.team_id),
+            x_2d=round(float(r.x_2d), 3),
+            y_2d=round(float(r.y_2d), 3),
+            in_bounds=bool(r.in_bounds),
+        )
+        for r in df.itertuples(index=False)
+    ]
 
 
 class JobManager:

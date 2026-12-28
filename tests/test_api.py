@@ -142,6 +142,18 @@ def test_api_job_lifecycle_tracks_and_range_stream(tmp_path: Path) -> None:
         assert tracks_payload["total_tracks"] == 1
         assert tracks_payload["rows"][0]["frames_seen"] == 2
 
+        positions_resp = client.get(f"/api/jobs/{job_id}/positions")
+        assert positions_resp.status_code == 200
+        positions_payload = positions_resp.json()
+        assert positions_payload["total_points"] == 2
+        assert positions_payload["points"][0]["x_2d"] == 52.5
+        assert positions_payload["points"][0]["in_bounds"] is True
+
+        assert client.get(f"/api/jobs/{job_id}/positions?stride=0").status_code == 422
+        assert client.get(f"/api/jobs/{job_id}/positions?start_s=0.1&end_s=0.0").status_code == 422
+        missing = client.get("/api/jobs/nao-existe/positions")
+        assert missing.status_code == 404
+
         range_resp = client.get(
             f"/api/jobs/{job_id}/video?kind=annotated",
             headers={"Range": "bytes=0-3"},
@@ -153,3 +165,44 @@ def test_api_job_lifecycle_tracks_and_range_stream(tmp_path: Path) -> None:
         deleted = client.delete(f"/api/jobs/{job_id}")
         assert deleted.status_code == 204
         assert client.get(f"/api/jobs/{job_id}").status_code == 404
+
+
+def test_load_position_points_filters_window_stride_and_nulls(tmp_path: Path) -> None:
+    from pitchvision.api.jobs import load_position_points
+
+    def rec(frame_id: int, x: float | None) -> TrackRecord:
+        return TrackRecord(
+            segment_id=0,
+            frame_id=frame_id,
+            timestamp_s=round(frame_id * 0.5, 4),
+            track_id=frame_id % 2,
+            role="ball" if frame_id % 2 else "player",
+            team_id=0,
+            confidence=0.9,
+            is_interpolated=False,
+            x1=0.0,
+            y1=0.0,
+            x2=1.0,
+            y2=1.0,
+            x_2d=x,
+            y_2d=None if x is None else 10.0,
+            homography_valid=x is not None,
+            in_bounds=x is not None,
+        )
+
+    records = [rec(0, 10.0), rec(1, 20.0), rec(2, None), rec(3, 30.0), rec(4, 40.0)]
+    parquet_path = write_tracks_parquet(records, tmp_path / "tracks.parquet")
+
+    all_points = load_position_points(parquet_path)
+    assert [p.frame_id for p in all_points] == [0, 1, 3, 4]  # frame 2 has no projection
+
+    stride_points = load_position_points(parquet_path, stride=2)
+    assert [p.frame_id for p in stride_points] == [0, 4]
+
+    window = load_position_points(parquet_path, start_s=0.5, end_s=1.5)
+    assert [p.frame_id for p in window] == [1, 3]
+
+    with pytest.raises(ValueError):
+        load_position_points(parquet_path, stride=0)
+
+    assert load_position_points(tmp_path / "missing.parquet") == []
