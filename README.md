@@ -64,6 +64,21 @@ npm run dev
 ```
 Acesse `http://localhost:3000` para colar links do YouTube, definir o trecho e acompanhar a análise tática com player de vídeo H.264 e tabela de rastreamento.
 
+## Como a velocidade é calculada
+
+A velocidade é estimada a partir da posição do jogador no campo, em metros (`x_2d`, `y_2d`, referencial 105 m × 68 m), obtida pela homografia. A implementação está em `src/pitchvision/sports/metrics.py` (`compute_physical_metrics`) e os limites vêm de `AnalyticsConfig` em `src/pitchvision/config.py`.
+
+- **Passo entre quadros:** para cada jogador (`segment_id`, `track_id`), ordenado por quadro, a distância é `d = hypot(Δx, Δy)` entre quadros consecutivos.
+- **Velocidade:** `v = d / Δt`, com `Δt` em segundos (diferença de `timestamp_s`). Distância total é a soma dos `d` aceitos; velocidade média é `distância / soma dos Δt` aceitos.
+- **Sem suavização:** a velocidade é a diferença finita direta entre posições, sem filtro sobre a série de velocidades. A única suavização temporal do pipeline está na homografia (EMA com `ema_alpha = 0.35`, em `src/pitchvision/calibration/homography.py`), que estabiliza as posições projetadas.
+- **Descarte de saltos (outliers):**
+  - Passos com `Δt <= 1e-3` s ou `Δt > max_step_gap_s = 1.0` s não contam (lacunas de rastreamento longas não viram deslocamento).
+  - Passos com `v > max_speed_mps = 12,5 m/s` são descartados.
+  - Aceleração: `|a| > max_accel_mps2 = 10,0 m/s²` é excluída apenas do cálculo da aceleração máxima.
+- **Sprint:** um passo conta como sprint quando `v >= sprint_threshold_mps = 7,0 m/s`. `sprint_distance_m` soma as distâncias desses passos e `sprint_count` conta os blocos contínuos.
+- **Conversão:** `km/h = m/s × 3,6`. Assim, o limiar de sprint de 7,0 m/s equivale a 25,2 km/h e o limite de descarte de 12,5 m/s equivale a 45 km/h.
+- **Quadros sem homografia:** quadros sem homografia válida não têm `x_2d`/`y_2d` e são removidos antes do cálculo (`_valid_projected_players`). Eles são pulados, não tratados como velocidade zero. Por isso, o passo entre dois quadros válidos usa o `Δt` real e só é contado se `Δt <= 1,0 s`.
+
 ## Testes
 
 ```bash
