@@ -46,7 +46,17 @@ def _utc_now_iso() -> str:
 
 def _resolve_config_for_job(job: JobRecord) -> AppConfig:
     cfg_path = _CONFIG_MAP.get(job.preset)
-    cfg = load_config(cfg_path if cfg_path and cfg_path.exists() else None)
+    if cfg_path is not None and cfg_path.exists():
+        cfg = load_config(cfg_path)
+    else:
+        logger.warning(
+            "Preset '%s' sem arquivo de configuração em %s (diretório atual: %s); "
+            "o job usa os valores padrão do código.",
+            job.preset,
+            cfg_path,
+            Path.cwd(),
+        )
+        cfg = AppConfig()
     cfg.runtime.device = job.device
     cfg.export.render_video = job.render_video
     return cfg

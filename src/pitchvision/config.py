@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+logger = logging.getLogger(__name__)
+
+# Papéis que o detector entrega e o tracker entende. Qualquer outro valor em class_map é erro.
+DETECTION_ROLES: tuple[str, ...] = ("player", "goalkeeper", "referee", "ball")
 
 
 class RuntimeConfig(BaseModel):
@@ -42,12 +48,33 @@ class SegmentationConfig(BaseModel):
 class DetectionConfig(BaseModel):
     """Object detection model and class mapping settings."""
 
-    model_path: str = "yolo11n.pt"
+    # Mesmo perfil de configs/default.yaml (modelo de futebol com 4 classes).
+    model_path: str = "weights/footballdetm2.pt"
     imgsz: int = Field(default=640, ge=320)
     person_conf: float = Field(default=0.30, ge=0.01, le=1.0)
     ball_conf: float = Field(default=0.15, ge=0.01, le=1.0)
     iou_threshold: float = Field(default=0.50, ge=0.05, le=1.0)
-    class_map: dict[int, str] = Field(default_factory=lambda: {0: "player", 32: "ball"})
+    class_map: dict[int, str] = Field(
+        default_factory=lambda: {0: "player", 1: "goalkeeper", 2: "referee", 3: "ball"}
+    )
+
+    @field_validator("class_map")
+    @classmethod
+    def _normalize_roles(cls, value: dict[int, str]) -> dict[int, str]:
+        """Normalize role names to lowercase and reject roles the pipeline does not know."""
+        if not value:
+            raise ValueError("detection.class_map não pode ser vazio")
+        normalized: dict[int, str] = {}
+        for class_id, role in value.items():
+            clean = str(role).strip().lower()
+            if clean not in DETECTION_ROLES:
+                raise ValueError(
+                    f"papel desconhecido {role!r} para a classe {class_id} em detection.class_map; "
+                    f"use um dos papéis {', '.join(DETECTION_ROLES)} "
+                    "(classes do modelo sem papel devem ser removidas do class_map)"
+                )
+            normalized[int(class_id)] = clean
+        return normalized
 
 
 class TrackingConfig(BaseModel):
@@ -231,6 +258,11 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         if default_path.exists():
             path = default_path
         else:
+            logger.warning(
+                "Arquivo de configuração 'configs/default.yaml' não encontrado em %s; "
+                "usando os valores padrão do código (perfil de futebol em detection).",
+                Path.cwd(),
+            )
             return AppConfig()
 
     config_path = Path(path)
