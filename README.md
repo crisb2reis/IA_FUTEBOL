@@ -36,14 +36,17 @@ pitchvision run \
 pitchvision process-file --input caminho/para/clipe.mp4
 ```
 
-### Modelo de detecção de futebol
-O perfil padrão usa `weights/footballdetm2.pt`. Esse checkpoint local não é incluído no Git; em outra máquina, coloque os pesos nessa pasta ou ajuste `detection.model_path` em `configs/default.yaml` para o caminho disponível.
+### Modelo de detecção
+O perfil padrão (`configs/default.yaml`, seção `detection`) usa `weights/footballdetm2.pt`, com as classes `player`, `goalkeeper`, `referee`, `ball` e `other`; a configuração mapeia as quatro primeiras para os papéis do tracking e ignora `other`. Esse arquivo não é incluído no Git. Se ele não existir no caminho configurado, a execução para com um erro que indica o caminho esperado. Coloque o arquivo nesse caminho ou ajuste `detection.model_path` (e `detection.class_map`, se as classes mudarem).
 
-O modelo tem as classes `player`, `goalkeeper`, `referee`, `ball` e `other`; a configuração mapeia as quatro primeiras para os papéis usados no tracking e ignora `other`. Para baixar outros pesos customizados de futebol (ou pesos de keypoints do campo):
+Para baixar um arquivo de pesos de um repositório do Hugging Face:
 ```bash
 pip install -e ".[weights]"
-python scripts/download_weights.py --hf-repo <org/repo> --filename best.pt
+python scripts/download_weights.py --hf-repo <org/repo> --filename best.pt --dest weights
 ```
+O script só baixa o arquivo pedido (`--hf-repo` e `--filename`) para `--dest` (padrão `weights/`). Ele não baixa pesos de keypoints do campo. O modelo de keypoints é configurado separadamente em `calibration.keypoints_model_path` (padrão `weights/pitch_keypoints.pt`), precisa ser colocado manualmente nesse caminho e só é usado quando `calibration.mode` é `auto` ou `keypoints`.
+
+Para trocar ou ajustar o modelo de detecção, veja o [guia de ajuste do modelo](docs/guia-ajuste-modelo.md).
 
 ### Interface Web (Next.js + FastAPI)
 Instale as dependências extras da API e do frontend:
