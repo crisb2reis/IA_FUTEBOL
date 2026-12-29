@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -18,7 +20,7 @@ class FrameDetections:
     xyxy: np.ndarray        # shape (N, 4), float32
     confidence: np.ndarray  # shape (N,), float32
     class_id: np.ndarray    # shape (N,), int32
-    roles: list[str]        # len N: 'player' | 'goalkeeper' | 'referee' | 'ball'
+    roles: list[str]        # len N: one of DETECTION_ROLES (player, goalkeeper, referee, ball)
 
     @classmethod
     def empty(cls) -> FrameDetections:
@@ -28,6 +30,25 @@ class FrameDetections:
             class_id=np.empty((0,), dtype=np.int32),
             roles=[],
         )
+
+
+def validate_class_map(class_map: Mapping[int, str], model_names: Mapping[int, str]) -> None:
+    """Fail fast when a class_map id does not exist in the loaded model.
+
+    ``model_names`` is the ``model.names`` mapping of the Ultralytics model. An id in
+    ``class_map`` that the model does not have is a configuration bug: the class would never
+    be detected, and the pipeline would run silently without that role.
+    """
+    missing = sorted(cid for cid in class_map if cid not in model_names)
+    if not missing:
+        return
+    available = ", ".join(f"{cid}: {name}" for cid, name in sorted(model_names.items()))
+    wanted = ", ".join(f"{cid}: {class_map[cid]}" for cid in missing)
+    raise ValueError(
+        f"detection.class_map usa ids que o modelo não tem ({wanted}). "
+        f"Classes do modelo: {available or 'nenhuma'}. "
+        "Ajuste detection.class_map em configs/default.yaml (veja docs/guia-ajuste-modelo.md)."
+    )
 
 
 def resolve_device(requested: str = "auto") -> str:
@@ -45,7 +66,16 @@ class ObjectDetector:
     def __init__(self, config: DetectionConfig | None = None, device: str = "auto") -> None:
         self.config = config or DetectionConfig()
         self.device = resolve_device(device)
-        self.model = YOLO(self.config.model_path)
+        model_file = Path(self.config.model_path)
+        if not model_file.is_file():
+            raise FileNotFoundError(
+                f"Pesos de detecção não encontrados em '{self.config.model_path}' "
+                f"(diretório atual: {Path.cwd()}). Coloque o arquivo nesse caminho ou ajuste "
+                "detection.model_path em configs/default.yaml. Veja a seção "
+                "'Modelo de detecção' do README."
+            )
+        self.model = YOLO(str(model_file))
+        validate_class_map(self.config.class_map, self.model.names)
         self._allowed_ids = sorted(self.config.class_map.keys())
 
     def detect_frame(self, frame_bgr: np.ndarray) -> FrameDetections:

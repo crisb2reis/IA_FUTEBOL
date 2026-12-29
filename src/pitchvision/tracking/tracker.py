@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 from ultralytics.trackers import BOTSORT, BYTETracker
 
-from pitchvision.config import TrackingConfig
+from pitchvision.config import DETECTION_ROLES, TrackingConfig
 from pitchvision.tracking.detector import FrameDetections
 
 
@@ -96,7 +96,13 @@ class SegmentTracker:
             self._tracker.update(empty, img=frame_bgr)
             return []
 
-        person_mask = np.array([r != "ball" for r in detections.roles], dtype=bool)
+        unknown_roles = sorted({r for r in detections.roles if r not in DETECTION_ROLES})
+        if unknown_roles:
+            raise ValueError(
+                f"Papel desconhecido no tracking: {unknown_roles}. "
+                f"Papéis válidos: {', '.join(DETECTION_ROLES)}. Verifique detection.class_map."
+            )
+        person_mask = np.array([r in PERSON_ROLES for r in detections.roles], dtype=bool)
         entities: list[TrackedEntity] = []
 
         if np.any(person_mask):
