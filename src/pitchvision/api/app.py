@@ -14,11 +14,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from pitchvision.api.jobs import JobManager, JobRunner, summarize_tracks_parquet
+from pitchvision.api.jobs import (
+    MAX_POSITION_POINTS,
+    JobManager,
+    JobRunner,
+    PositionsDataUnavailable,
+    PositionsLimitExceeded,
+    load_position_points,
+    summarize_tracks_parquet,
+)
 from pitchvision.api.schemas import (
     MAX_UPLOAD_BYTES,
     CreateJobRequest,
     JobRecord,
+    PositionsResponse,
     TracksSummaryResponse,
     UploadJobRequest,
 )
@@ -254,6 +263,51 @@ def create_app(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dados de tracking não disponíveis.")
         rows = summarize_tracks_parquet(parquet_path)
         return TracksSummaryResponse(job_id=job_id, total_tracks=len(rows), rows=rows)
+
+    @app.get("/api/jobs/{job_id}/positions", response_model=PositionsResponse)
+    def get_job_positions(
+        job_id: str,
+        start_s: float | None = Query(None, ge=0),
+        end_s: float | None = Query(None, ge=0),
+        stride: int = Query(1, ge=1, le=100),
+    ) -> PositionsResponse:
+        job = manager.get_job(job_id)
+        if job is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Análise não encontrada.")
+        if start_s is not None and end_s is not None and end_s < start_s:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="end_s deve ser >= start_s.")
+        parquet_path = manager.get_job_file(job_id, "tracks.parquet")
+        if parquet_path is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dados de tracking não disponíveis.")
+        try:
+            points = load_position_points(
+                parquet_path,
+                start_s=start_s,
+                end_s=end_s,
+                stride=stride,
+                max_points=MAX_POSITION_POINTS,
+            )
+        except PositionsDataUnavailable as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Dados de posição indisponíveis; reprocesse a análise.",
+            ) from exc
+        except PositionsLimitExceeded as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    f"O recorte traria {exc.total} pontos, acima do limite de {exc.limit} por requisição. "
+                    "Use start_s/end_s para reduzir o intervalo ou um stride maior."
+                ),
+            ) from exc
+        return PositionsResponse(
+            job_id=job_id,
+            stride=stride,
+            start_s=start_s,
+            end_s=end_s,
+            total_points=len(points),
+            points=points,
+        )
 
     @app.get("/api/jobs/{job_id}/files/{filename}")
     def download_job_file(job_id: str, filename: str) -> FileResponse:

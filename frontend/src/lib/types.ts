@@ -245,6 +245,26 @@ export interface TrackAggregateRow {
   avg_y_2d: number | null;
 }
 
+export interface PositionPoint {
+  frame_id: number;
+  timestamp_s: number;
+  track_id: number;
+  role: string;
+  team_id: number;
+  x_2d: number;
+  y_2d: number;
+  in_bounds: boolean;
+}
+
+export interface PositionsResponse {
+  job_id: string;
+  stride: number;
+  start_s: number | null;
+  end_s: number | null;
+  total_points: number;
+  points: PositionPoint[];
+}
+
 export interface TracksSummaryResponse {
   job_id: string;
   total_tracks: number;

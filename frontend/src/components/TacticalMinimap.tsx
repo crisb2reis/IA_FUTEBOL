@@ -1,22 +1,45 @@
 "use client";
 
+import type { RefObject } from "react";
 import { useState } from "react";
 import type { PitchControlSummary, TrackAggregateRow } from "@/lib/types";
+import { useFramePositions, useVideoTime } from "@/lib/useFramePositions";
 import styles from "./AnalysisViewer.module.css";
 
 interface TacticalMinimapProps {
+  jobId: string | null;
+  videoRef: RefObject<HTMLVideoElement | null>;
   tracks: TrackAggregateRow[];
   pitchControl?: PitchControlSummary | null;
 }
 
 const PITCH_L = 105;
 const PITCH_W = 68;
+const PLAYER_RADIUS = 1.7;
+const BALL_RADIUS = 2.6;
 
-export function TacticalMinimap({ tracks, pitchControl }: TacticalMinimapProps) {
+interface DrawnPlayer {
+  key: string;
+  x: number;
+  y: number;
+  role: string;
+  teamId: number;
+  label: string;
+}
+
+export function TacticalMinimap({ jobId, videoRef, tracks, pitchControl }: TacticalMinimapProps) {
   const [showPlayers, setShowPlayers] = useState(true);
   const [showZones, setShowZones] = useState(true);
   const [showPitchControl, setShowPitchControl] = useState(Boolean(pitchControl));
 
+  const videoTime = useVideoTime(videoRef);
+  const positions = useFramePositions(jobId, videoTime, true);
+  const frameMode = positions.status === "ready" || positions.status === "loading";
+  // While loading, keep the last snapshot of the same job so players do not blink out.
+  const snapshot =
+    positions.status === "ready" || positions.status === "loading" ? positions.snapshot : null;
+
+  // Fallback (no per-frame data): static per-track averages, without the ball.
   const projectedPlayers = tracks.filter(
     (t) =>
       t.role !== "ball" &&
@@ -26,10 +49,31 @@ export function TacticalMinimap({ tracks, pitchControl }: TacticalMinimapProps) 
       Number.isFinite(t.avg_y_2d),
   );
 
+  const drawnPlayers: DrawnPlayer[] = frameMode
+    ? (snapshot?.players ?? []).map((p) => ({
+        key: `${p.frame_id}-${p.track_id}-${p.role}`,
+        x: p.x_2d,
+        y: p.y_2d,
+        role: p.role,
+        teamId: p.team_id,
+        label: `ID ${p.track_id} (${p.role})`,
+      }))
+    : projectedPlayers.map((p) => ({
+        key: `${p.segment_id}-${p.track_id}-${p.role}`,
+        x: p.avg_x_2d ?? 0,
+        y: p.avg_y_2d ?? 0,
+        role: p.role,
+        teamId: p.team_id,
+        label: `ID ${p.track_id} (${p.role})`,
+      }));
+
+  const ball = snapshot?.ball ?? null;
+  const ballVisible = ball !== null && Number.isFinite(ball.x_2d) && Number.isFinite(ball.y_2d);
+
   const grid = pitchControl?.team_0_grid;
   const hasGrid = Boolean(grid && grid.length > 0 && grid[0].length > 0);
 
-  if (projectedPlayers.length === 0 && !hasGrid) {
+  if (!frameMode && projectedPlayers.length === 0 && !hasGrid) {
     return null;
   }
 
@@ -119,33 +163,69 @@ export function TacticalMinimap({ tracks, pitchControl }: TacticalMinimapProps) 
         ) : null}
 
         {showPlayers
-          ? projectedPlayers.map((p) => {
+          ? drawnPlayers.map((p) => {
               const fill =
                 p.role === "referee"
                   ? "#f5d800"
-                  : p.team_id === 0
+                  : p.teamId === 0
                     ? "#3898ff"
-                    : p.team_id === 1
+                    : p.teamId === 1
                       ? "#f04a3e"
                       : "#cbd5e1";
-              const cx = Math.max(1, Math.min(PITCH_L - 1, p.avg_x_2d ?? 0));
-              const cy = Math.max(1, Math.min(PITCH_W - 1, p.avg_y_2d ?? 0));
+              const cx = Math.max(1, Math.min(PITCH_L - 1, p.x));
+              const cy = Math.max(1, Math.min(PITCH_W - 1, p.y));
               return (
                 <circle
-                  key={`${p.segment_id}-${p.track_id}-${p.role}`}
+                  key={p.key}
                   cx={cx}
                   cy={cy}
-                  r={1.7}
+                  r={PLAYER_RADIUS}
                   fill={fill}
                   stroke="#ffffff"
                   strokeWidth={0.35}
                 >
-                  <title>{`ID ${p.track_id} (${p.role})`}</title>
+                  <title>{p.label}</title>
                 </circle>
               );
             })
           : null}
+
+        {ballVisible && ball ? (
+          <circle
+            cx={Math.max(0.5, Math.min(PITCH_L - 0.5, ball.x_2d))}
+            cy={Math.max(0.5, Math.min(PITCH_W - 0.5, ball.y_2d))}
+            r={BALL_RADIUS}
+            fill="#ff9f1c"
+            stroke="#111827"
+            strokeWidth={0.5}
+          >
+            <title>{ball.in_bounds ? "Bola" : "Bola (fora do campo)"}</title>
+          </circle>
+        ) : null}
       </svg>
+
+      {positions.status === "ready" ? (
+        <p className={styles.videoControls} style={{ marginBlockStart: "0.5rem", fontSize: "0.85rem" }} role="status">
+          {snapshot ? (
+            <span>
+              Quadro {snapshot.frameId} • {snapshot.timestampS.toFixed(2)} s •{" "}
+              {ballVisible ? "bola localizada" : "bola não localizada"}
+            </span>
+          ) : (
+            <span>Sem posições projetadas neste instante • bola não localizada</span>
+          )}
+        </p>
+      ) : null}
+      {positions.status === "loading" ? (
+        <p style={{ marginBlockStart: "0.5rem", fontSize: "0.85rem" }} role="status">
+          Carregando posições do quadro…
+        </p>
+      ) : null}
+      {positions.status === "error" ? (
+        <p style={{ marginBlockStart: "0.5rem", fontSize: "0.85rem" }} role="status">
+          Posições por quadro indisponíveis ({positions.message}). Mostrando médias por trilha, sem bola.
+        </p>
+      ) : null}
     </div>
   );
 }

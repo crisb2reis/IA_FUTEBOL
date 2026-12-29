@@ -185,3 +185,27 @@ class TracksSummaryResponse(BaseModel):
     job_id: str
     total_tracks: int
     rows: list[TrackAggregateRow]
+
+
+class PositionPoint(BaseModel):
+    """One tracked person or ball at one frame, projected to the pitch in metres."""
+
+    frame_id: int
+    timestamp_s: float
+    track_id: int
+    role: str
+    team_id: int
+    x_2d: float
+    y_2d: float
+    in_bounds: bool
+
+
+class PositionsResponse(BaseModel):
+    """Per-frame pitch positions. Frames without a valid homography are omitted."""
+
+    job_id: str
+    stride: int
+    start_s: float | None = None
+    end_s: float | None = None
+    total_points: int
+    points: list[PositionPoint]
