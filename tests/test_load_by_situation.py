@@ -79,3 +79,19 @@ def test_invalid_situation_window_is_rejected() -> None:
 def test_empty_input_returns_empty_players() -> None:
     result = compute_load_by_situation([], config=AnalyticsConfig())
     assert result["situations"][0]["players"] == []
+
+
+def test_load_applies_the_same_acceleration_rule_as_physical_metrics() -> None:
+    # Speed 2 m/s for 3 steps, then a 6 m/s step (40 m/s^2 against 2 m/s, discarded), then 6 m/s.
+    # Load must exclude the same step as compute_physical_metrics: 1.2 m in total.
+    from pitchvision.sports.metrics import compute_physical_metrics
+
+    xs = [0.0, 0.2, 0.4, 0.6, 1.2, 1.8]
+    recs = [_player(i, 0.1 * i, x) for i, x in enumerate(xs)]
+    load = compute_load_by_situation(recs, config=AnalyticsConfig())
+    physical = compute_physical_metrics(recs, config=AnalyticsConfig())
+
+    assert load["situations"][0]["players"][0]["total_distance_m"] == pytest.approx(1.2, abs=0.01)
+    assert load["situations"][0]["players"][0]["total_distance_m"] == pytest.approx(
+        physical["total_distance_m"], abs=0.01
+    )
