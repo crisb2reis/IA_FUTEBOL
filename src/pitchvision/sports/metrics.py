@@ -8,7 +8,8 @@ Note:
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import asdict
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass
 from typing import Any
 
 import numpy as np
@@ -49,8 +50,93 @@ def _valid_projected_players(df: pd.DataFrame) -> pd.DataFrame:
     return df[mask].copy()
 
 
-def _estimate_velocities(player_df: pd.DataFrame, max_speed_mps: float = 12.5) -> pd.DataFrame:
-    """Estimate smoothed per-frame velocity vectors ``(vx, vy, speed)`` per (segment, track)."""
+def _accepted_steps(
+    ts: np.ndarray, xs: np.ndarray, ys: np.ndarray, cfg: AnalyticsConfig
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Apply the step rule to one track ordered by frame.
+
+    Returns ``(dist, dt, speed, accel, keep)``, one entry per step between consecutive frames.
+    A step is kept when its time gap is in ``(1e-3, max_step_gap_s]``, its speed is at most
+    ``max_speed_mps`` and its acceleration against the previous step is at most
+    ``max_accel_mps2`` in absolute value. Acceleration is only defined when both the step and
+    the previous step pass the gap and speed checks (``NaN`` otherwise).
+    """
+    dt = np.diff(ts)
+    dist = np.hypot(np.diff(xs), np.diff(ys))
+    candidate = (dt > 1e-3) & (dt <= cfg.max_step_gap_s)
+    speed = np.where(candidate, dist / np.where(candidate, dt, 1.0), 0.0)
+    candidate &= speed <= cfg.max_speed_mps
+
+    accel = np.full(len(dt), np.nan, dtype=np.float64)
+    keep = candidate.copy()
+    if len(dt) >= 2:
+        both = candidate[1:] & candidate[:-1]
+        acc_dt = np.maximum(0.5 * (dt[1:] + dt[:-1]), 1e-3)
+        accel[1:] = np.where(both, (speed[1:] - speed[:-1]) / acc_dt, np.nan)
+        implausible = np.zeros(len(dt), dtype=bool)
+        implausible[1:] = both & (np.abs(np.nan_to_num(accel[1:])) > cfg.max_accel_mps2)
+        keep &= ~implausible
+    return dist, dt, speed, accel, keep
+
+
+@dataclass(frozen=True)
+class TrackSteps:
+    """Step samples of one (segment, track) pair, as produced by ``iter_track_steps``."""
+
+    segment_id: int
+    track_id: int
+    team_id: int
+    samples: int
+    start_s: np.ndarray
+    dist_m: np.ndarray
+    dt_s: np.ndarray
+    speed_mps: np.ndarray
+    accel_mps2: np.ndarray
+    keep: np.ndarray
+
+
+def iter_track_steps(players: pd.DataFrame, cfg: AnalyticsConfig) -> Iterator[TrackSteps]:
+    """Yield the step samples of every (segment, track) with at least two frames.
+
+    This is the single place where the step rule of ``_accepted_steps`` is applied. Physical
+    metrics, velocity estimation and speed-band load all read from here.
+    """
+    players = players.sort_values(["segment_id", "track_id", "frame_id"])
+    for (seg_id, tid), grp in players.groupby(["segment_id", "track_id"]):
+        if len(grp) < 2:
+            continue
+        ts = grp["timestamp_s"].to_numpy(dtype=np.float64)
+        xs = grp["x_2d"].to_numpy(dtype=np.float64)
+        ys = grp["y_2d"].to_numpy(dtype=np.float64)
+        team_vals = grp["team_id"].to_numpy(dtype=np.int64)
+        valid_teams = team_vals[np.isin(team_vals, [0, 1])]
+        team_id = int(np.bincount(valid_teams).argmax()) if len(valid_teams) > 0 else -1
+
+        dist, dt, speed, accel, keep = _accepted_steps(ts, xs, ys, cfg)
+        yield TrackSteps(
+            segment_id=int(seg_id),
+            track_id=int(tid),
+            team_id=team_id,
+            samples=len(grp),
+            start_s=ts[:-1],
+            dist_m=dist,
+            dt_s=dt,
+            speed_mps=speed,
+            accel_mps2=accel,
+            keep=keep,
+        )
+
+
+def _estimate_velocities(
+    player_df: pd.DataFrame, config: AnalyticsConfig | None = None
+) -> pd.DataFrame:
+    """Estimate per-frame velocity vectors ``(vx, vy, speed)`` per (segment, track).
+
+    Each value is the finite difference between the position of a frame and the previous valid
+    frame of the same track, divided by their time gap. No smoothing is applied. Steps rejected
+    by the step rule of ``_accepted_steps`` get zero velocity.
+    """
+    cfg = config or AnalyticsConfig()
     if player_df.empty:
         return player_df.assign(vx=np.nan, vy=np.nan, speed_mps=np.nan)
 
@@ -67,18 +153,11 @@ def _estimate_velocities(player_df: pd.DataFrame, max_speed_mps: float = 12.5) -
         xs = work["x_2d"].to_numpy(dtype=np.float64)[pos_idx]
         ys = work["y_2d"].to_numpy(dtype=np.float64)[pos_idx]
 
-        dt = np.diff(ts)
-        dx = np.diff(xs)
-        dy = np.diff(ys)
-        valid = (dt > 1e-3) & (dt <= 1.0)
-        vx_step = np.where(valid, dx / np.where(valid, dt, 1.0), 0.0)
-        vy_step = np.where(valid, dy / np.where(valid, dt, 1.0), 0.0)
-        spd_step = np.hypot(vx_step, vy_step)
-        keep = valid & (spd_step <= max_speed_mps)
-
-        vx_step = np.where(keep, vx_step, 0.0)
-        vy_step = np.where(keep, vy_step, 0.0)
-        spd_step = np.where(keep, spd_step, 0.0)
+        _, dt, speed, _, keep = _accepted_steps(ts, xs, ys, cfg)
+        safe_dt = np.where(keep, dt, 1.0)
+        vx_step = np.where(keep, np.diff(xs) / safe_dt, 0.0)
+        vy_step = np.where(keep, np.diff(ys) / safe_dt, 0.0)
+        spd_step = np.where(keep, speed, 0.0)
 
         vx_arr[pos_idx[1:]] = vx_step
         vy_arr[pos_idx[1:]] = vy_step
@@ -96,8 +175,11 @@ def compute_physical_metrics(
 ) -> dict[str, Any]:
     """Compute distance, speed, sprint peaks, and acceleration per player/segment.
 
-    Outlier frame steps exceeding ``max_speed_mps`` or ``max_accel_mps2`` are discarded
-    and calculations never cross segment boundaries.
+    Steps are filtered by ``_accepted_steps``: steps outside ``max_step_gap_s`` or faster than
+    ``max_speed_mps`` are discarded, and so are steps whose absolute acceleration against the
+    previous step exceeds ``max_accel_mps2``. Discarded steps count toward neither distance,
+    speed, sprint nor acceleration, and they break a sprint block. Calculations never cross
+    segment boundaries.
     """
     cfg = config or AnalyticsConfig()
     df = _records_to_df(records)
@@ -113,65 +195,46 @@ def compute_physical_metrics(
             "players": [],
         }
 
-    players = players.sort_values(["segment_id", "track_id", "frame_id"])
     player_stats: list[dict[str, Any]] = []
     team_dist = {0: 0.0, 1: 0.0}
     total_distance = 0.0
     global_max_speed = 0.0
     global_max_accel = 0.0
 
-    for (seg_id, tid), grp in players.groupby(["segment_id", "track_id"]):
-        if len(grp) < 2:
-            continue
-        ts = grp["timestamp_s"].to_numpy(dtype=np.float64)
-        xs = grp["x_2d"].to_numpy(dtype=np.float64)
-        ys = grp["y_2d"].to_numpy(dtype=np.float64)
-        team_vals = grp["team_id"].to_numpy(dtype=np.int64)
-        valid_teams = team_vals[np.isin(team_vals, [0, 1])]
-        team_id = int(np.bincount(valid_teams).argmax()) if len(valid_teams) > 0 else -1
-
-        dt = np.diff(ts)
-        dists = np.hypot(np.diff(xs), np.diff(ys))
-        step_valid = (dt > 1e-3) & (dt <= cfg.max_step_gap_s)
-        speeds = np.where(step_valid, dists / np.where(step_valid, dt, 1.0), 0.0)
-        keep = step_valid & (speeds <= cfg.max_speed_mps)
+    for steps in iter_track_steps(players, cfg):
+        keep = steps.keep
         if not np.any(keep):
             continue
 
-        kept_dists = dists[keep]
-        kept_speeds = speeds[keep]
-        kept_dt = dt[keep]
+        kept_dists = steps.dist_m[keep]
+        kept_speeds = steps.speed_mps[keep]
+        kept_dt = steps.dt_s[keep]
 
         dist_m = float(np.sum(kept_dists))
         avg_speed = float(dist_m / max(1e-6, float(np.sum(kept_dt))))
         max_speed = float(np.max(kept_speeds))
 
-        sprint_mask = kept_speeds >= cfg.sprint_threshold_mps
-        sprint_dist = float(np.sum(kept_dists[sprint_mask]))
-        # Count contiguous sprint bouts
+        sprint_mask = keep & (steps.speed_mps >= cfg.sprint_threshold_mps)
+        sprint_dist = float(np.sum(steps.dist_m[sprint_mask]))
+        # A sprint block continues only while the next step exists and is a kept sprint step,
+        # so a discarded step between two sprints starts a new block.
         sprint_count = int(np.sum(np.diff(np.concatenate(([0], sprint_mask.astype(int)))) == 1))
 
-        # Acceleration filtered against physically implausible jumps
-        max_accel = 0.0
-        if len(kept_speeds) >= 2:
-            acc_dt = 0.5 * (kept_dt[:-1] + kept_dt[1:])
-            raw_acc = np.diff(kept_speeds) / np.maximum(acc_dt, 1e-3)
-            plausible_acc = raw_acc[np.abs(raw_acc) <= cfg.max_accel_mps2]
-            if len(plausible_acc) > 0:
-                max_accel = float(np.max(np.abs(plausible_acc)))
+        accel_known = keep & np.isfinite(steps.accel_mps2)
+        max_accel = float(np.max(np.abs(steps.accel_mps2[accel_known]))) if np.any(accel_known) else 0.0
 
         total_distance += dist_m
         global_max_speed = max(global_max_speed, max_speed)
         global_max_accel = max(global_max_accel, max_accel)
-        if team_id in team_dist:
-            team_dist[team_id] += dist_m
+        if steps.team_id in team_dist:
+            team_dist[steps.team_id] += dist_m
 
         player_stats.append(
             {
-                "segment_id": int(seg_id),
-                "track_id": int(tid),
-                "team_id": team_id,
-                "samples": len(grp),
+                "segment_id": steps.segment_id,
+                "track_id": steps.track_id,
+                "team_id": steps.team_id,
+                "samples": steps.samples,
                 "distance_m": round(dist_m, 2),
                 "avg_speed_mps": round(avg_speed, 2),
                 "max_speed_mps": round(max_speed, 2),
@@ -204,6 +267,7 @@ def compute_pitch_control(
     reaction_time_s: float = 0.7,
     max_speed_mps: float = 8.0,
     temperature_s: float = 0.45,
+    config: AnalyticsConfig | None = None,
 ) -> dict[str, Any] | None:
     """Estimate mean space control share for Team 0 vs Team 1 across a 2D pitch grid."""
     df = _records_to_df(records)
@@ -212,7 +276,7 @@ def compute_pitch_control(
     if players.empty:
         return None
 
-    with_vel = _estimate_velocities(players)
+    with_vel = _estimate_velocities(players, config)
     nx, ny = max(2, int(grid_shape[0])), max(2, int(grid_shape[1]))
     xs = (np.arange(nx, dtype=np.float64) + 0.5) * (pitch_length_m / nx)
     ys = (np.arange(ny, dtype=np.float64) + 0.5) * (pitch_width_m / ny)
@@ -462,7 +526,9 @@ def compute_sports_analytics(
         bundle["load"] = compute_load_by_situation(df, config=cfg)
         bundle["heatmap"] = compute_heatmap(df)
     if cfg.enable_pitch_control:
-        bundle["pitch_control"] = compute_pitch_control(df, grid_shape=cfg.pitch_control_grid)
+        bundle["pitch_control"] = compute_pitch_control(
+            df, grid_shape=cfg.pitch_control_grid, config=cfg
+        )
     if cfg.enable_shape_metrics:
         bundle["shape_and_zones"] = compute_shape_and_zones(df)
     if cfg.enable_xt_metrics:

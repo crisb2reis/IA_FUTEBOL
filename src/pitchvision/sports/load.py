@@ -17,7 +17,11 @@ import numpy as np
 import pandas as pd
 
 from pitchvision.config import AnalyticsConfig
-from pitchvision.sports.metrics import PHYSICAL_ACCURACY_DISCLAIMER, _valid_projected_players
+from pitchvision.sports.metrics import (
+    PHYSICAL_ACCURACY_DISCLAIMER,
+    _valid_projected_players,
+    iter_track_steps,
+)
 
 BAND_LABELS = ("walk", "jog", "run", "high_intensity", "sprint")
 MATCH_SITUATION = "match"
@@ -53,34 +57,23 @@ def _validate_situations(situations: list[dict[str, Any]]) -> list[dict[str, Any
 
 
 def _step_samples(players: pd.DataFrame, cfg: AnalyticsConfig) -> list[dict[str, Any]]:
-    """One sample per valid step: start time, segment, track, team, distance, duration, speed."""
-    samples: list[dict[str, Any]] = []
-    players = players.sort_values(["segment_id", "track_id", "frame_id"])
-    for (seg_id, tid), grp in players.groupby(["segment_id", "track_id"]):
-        if len(grp) < 2:
-            continue
-        ts = grp["timestamp_s"].to_numpy(dtype=np.float64)
-        xs = grp["x_2d"].to_numpy(dtype=np.float64)
-        ys = grp["y_2d"].to_numpy(dtype=np.float64)
-        team_vals = grp["team_id"].to_numpy(dtype=np.int64)
-        valid_teams = team_vals[np.isin(team_vals, [0, 1])]
-        team_id = int(np.bincount(valid_teams).argmax()) if len(valid_teams) else -1
+    """One sample per kept step: start time, segment, track, team, distance, duration, speed.
 
-        dt = np.diff(ts)
-        dist = np.hypot(np.diff(xs), np.diff(ys))
-        ok = (dt > 1e-3) & (dt <= cfg.max_step_gap_s)
-        speed = np.where(ok, dist / np.where(ok, dt, 1.0), 0.0)
-        ok &= speed <= cfg.max_speed_mps
-        for i in np.flatnonzero(ok):
+    The step rule (gap, speed and acceleration limits) is applied by ``iter_track_steps``, the
+    same function used by ``compute_physical_metrics``.
+    """
+    samples: list[dict[str, Any]] = []
+    for steps in iter_track_steps(players, cfg):
+        for i in np.flatnonzero(steps.keep):
             samples.append(
                 {
-                    "segment_id": int(seg_id),
-                    "track_id": int(tid),
-                    "team_id": team_id,
-                    "start_s": float(ts[i]),
-                    "distance_m": float(dist[i]),
-                    "duration_s": float(dt[i]),
-                    "speed_mps": float(speed[i]),
+                    "segment_id": steps.segment_id,
+                    "track_id": steps.track_id,
+                    "team_id": steps.team_id,
+                    "start_s": float(steps.start_s[i]),
+                    "distance_m": float(steps.dist_m[i]),
+                    "duration_s": float(steps.dt_s[i]),
+                    "speed_mps": float(steps.speed_mps[i]),
                 }
             )
     return samples
