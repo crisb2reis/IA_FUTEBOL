@@ -66,18 +66,19 @@ Acesse `http://localhost:3000` para colar links do YouTube, definir o trecho e a
 
 ## Como a velocidade é calculada
 
-A velocidade é estimada a partir da posição do jogador no campo, em metros (`x_2d`, `y_2d`, referencial 105 m × 68 m), obtida pela homografia. A implementação está em `src/pitchvision/sports/metrics.py` (`compute_physical_metrics`) e os limites vêm de `AnalyticsConfig` em `src/pitchvision/config.py`.
+A velocidade é estimada a partir da posição do jogador no campo, em metros (`x_2d`, `y_2d`, referencial 105 m × 68 m), obtida pela homografia. A regra de passo está em `src/pitchvision/sports/metrics.py` (`_accepted_steps` e `iter_track_steps`) e é usada também por `compute_physical_metrics`, pelo controle de espaço (`compute_pitch_control`) e pela carga por faixa de velocidade (`src/pitchvision/sports/load.py`). Os limites vêm de `AnalyticsConfig` em `src/pitchvision/config.py`.
 
 - **Passo entre quadros:** para cada jogador (`segment_id`, `track_id`), ordenado por quadro, a distância é `d = hypot(Δx, Δy)` entre quadros consecutivos.
 - **Velocidade:** `v = d / Δt`, com `Δt` em segundos (diferença de `timestamp_s`). Distância total é a soma dos `d` aceitos; velocidade média é `distância / soma dos Δt` aceitos.
-- **Sem suavização:** a velocidade é a diferença finita direta entre posições, sem filtro sobre a série de velocidades. A única suavização temporal do pipeline está na homografia (EMA com `ema_alpha = 0.35`, em `src/pitchvision/calibration/homography.py`), que estabiliza as posições projetadas.
-- **Descarte de saltos (outliers):**
-  - Passos com `Δt <= 1e-3` s ou `Δt > max_step_gap_s = 1.0` s não contam (lacunas de rastreamento longas não viram deslocamento).
-  - Passos com `v > max_speed_mps = 12,5 m/s` são descartados.
-  - Aceleração: `|a| > max_accel_mps2 = 10,0 m/s²` é excluída apenas do cálculo da aceleração máxima.
-- **Sprint:** um passo conta como sprint quando `v >= sprint_threshold_mps = 7,0 m/s`. `sprint_distance_m` soma as distâncias desses passos e `sprint_count` conta os blocos contínuos.
+- **Sem suavização:** a velocidade é a diferença finita entre quadros válidos consecutivos, sem filtro sobre a série de velocidades. A única suavização temporal do pipeline está na homografia (EMA com `ema_alpha = 0,35`, padrão de `CalibrationConfig` em `src/pitchvision/config.py`), que estabiliza as posições projetadas.
+- **Descarte de passos implausíveis:** um passo é descartado se:
+  - `Δt <= 1e-3` s ou `Δt > max_step_gap_s` (padrão 1,0 s): lacunas longas de rastreamento não viram deslocamento;
+  - `v > max_speed_mps` (padrão 12,5 m/s).
+  - `|a| > max_accel_mps2` (padrão 10,0 m/s²): `a = (v - v_anterior) / Δt_médio`, calculada só entre dois passos consecutivos que já passaram pelos dois testes anteriores. Um passo sem passo anterior válido não tem aceleração e não é testado por esse limite.
+  - Um passo descartado não entra na distância, na velocidade média ou máxima, no sprint nem nas faixas de carga. Na velocidade de controle de espaço, o passo descartado recebe velocidade zero.
+- **Sprint:** um passo conta como sprint quando é aceito e `v >= sprint_threshold_mps` (padrão 7,0 m/s). `sprint_distance_m` soma as distâncias desses passos. `sprint_count` conta os blocos: um bloco continua só enquanto o passo seguinte existe e também é sprint aceito. Um passo descartado entre dois sprints encerra o primeiro bloco e começa outro.
 - **Conversão:** `km/h = m/s × 3,6`. Assim, o limiar de sprint de 7,0 m/s equivale a 25,2 km/h e o limite de descarte de 12,5 m/s equivale a 45 km/h.
-- **Quadros sem homografia:** quadros sem homografia válida não têm `x_2d`/`y_2d` e são removidos antes do cálculo (`_valid_projected_players`). Eles são pulados, não tratados como velocidade zero. Por isso, o passo entre dois quadros válidos usa o `Δt` real e só é contado se `Δt <= 1,0 s`.
+- **Quadros sem homografia:** quadros sem homografia válida não têm `x_2d`/`y_2d` e são removidos antes do cálculo (`_valid_projected_players`). Eles são pulados, não tratados como velocidade zero. Por isso, o passo entre dois quadros válidos usa o `Δt` real e só é contado se `Δt <= max_step_gap_s`.
 
 ## Testes
 
