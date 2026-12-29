@@ -1,8 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { fetchJobPositions } from "./api";
-import { groupFrames, snapshotAt, type FrameSnapshot, type PositionFrame } from "./framePositions";
+import {
+  frameIntervalS,
+  groupFrames,
+  heldSnapshotFor,
+  isSameHeld,
+  shouldPublishTime,
+  snapshotAt,
+  type FrameSnapshot,
+  type HeldSnapshot,
+  type PositionFrame,
+} from "./framePositions";
 
 // Positions are fetched in a window around the playhead, one frame at a time (stride 1),
 // so the minimap can match the video frame exactly.
@@ -28,21 +38,25 @@ interface FetchFailure {
 
 export type FramePositionsState =
   | { status: "disabled" }
-  | { status: "loading" }
+  | { status: "loading"; snapshot: FrameSnapshot | null }
   | { status: "error"; message: string }
   | { status: "ready"; snapshot: FrameSnapshot | null };
 
-/** Current playback time of a <video>, read every animation frame (play, pause and drag). */
+/**
+ * Current playback time of a <video>, read every animation frame. Re-renders are limited by
+ * shouldPublishTime (every 0.04 s during playback, any change while paused or seeking).
+ */
 export function useVideoTime(videoRef: RefObject<HTMLVideoElement | null>): number {
   const [time, setTime] = useState(0);
 
   useEffect(() => {
     let frameId = 0;
-    let last = Number.NaN;
+    let published = Number.NaN;
     const tick = () => {
-      const current = videoRef.current?.currentTime ?? 0;
-      if (current !== last) {
-        last = current;
+      const video = videoRef.current;
+      const current = video?.currentTime ?? 0;
+      if (shouldPublishTime(published, current, video?.paused ?? true, video?.seeking ?? false)) {
+        published = current;
         setTime(current);
       }
       frameId = requestAnimationFrame(tick);
@@ -65,6 +79,8 @@ export function useFramePositions(
   // Bumped by the retry timer; makes the fetch effect run again after a failure.
   const [retryTick, setRetryTick] = useState(0);
   const timeRef = useRef(time);
+  // Last snapshot produced by a ready window, shown while the next window loads.
+  const [held, setHeld] = useState<HeldSnapshot | null>(null);
 
   useEffect(() => {
     timeRef.current = time;
@@ -79,6 +95,9 @@ export function useFramePositions(
   const needsFetch = active && (!covered || nearEdge);
   // Changing 10 s block (for example, after dragging the video) also triggers a fetch attempt.
   const timeBlock = Math.floor(time / WINDOW_HALF_S);
+  const winFrames = win?.frames;
+  // Computed once per window (it sorts the gaps), not on every render.
+  const intervalS = useMemo(() => frameIntervalS(winFrames ?? []), [winFrames]);
 
   useEffect(() => {
     if (!needsFetch || jobId === null) return;
@@ -117,12 +136,18 @@ export function useFramePositions(
     return () => clearTimeout(timer);
   }, [failure, jobId]);
 
+  const readySnapshot = covered && win ? snapshotAt(win.frames, time, intervalS) : null;
+  // Derived-state pattern: store the new ready frame during render (only when it changed).
+  if (covered && win && !isSameHeld(held, { jobId: win.jobId, snapshot: readySnapshot })) {
+    setHeld({ jobId: win.jobId, snapshot: readySnapshot });
+  }
+
   if (!active) return { status: "disabled" };
   if (covered && win) {
-    return { status: "ready", snapshot: snapshotAt(win.frames, time) };
+    return { status: "ready", snapshot: readySnapshot };
   }
   if (failure && failure.jobId === jobId) {
     return { status: "error", message: failure.message };
   }
-  return { status: "loading" };
+  return { status: "loading", snapshot: heldSnapshotFor(held, jobId) };
 }

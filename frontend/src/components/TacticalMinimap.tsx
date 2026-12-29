@@ -35,7 +35,9 @@ export function TacticalMinimap({ jobId, videoRef, tracks, pitchControl }: Tacti
   const videoTime = useVideoTime(videoRef);
   const positions = useFramePositions(jobId, videoTime, true);
   const frameMode = positions.status === "ready" || positions.status === "loading";
-  const snapshot = positions.status === "ready" ? positions.snapshot : null;
+  // While loading, keep the last snapshot of the same job so players do not blink out.
+  const snapshot =
+    positions.status === "ready" || positions.status === "loading" ? positions.snapshot : null;
 
   // Fallback (no per-frame data): static per-track averages, without the ball.
   const projectedPlayers = tracks.filter(
