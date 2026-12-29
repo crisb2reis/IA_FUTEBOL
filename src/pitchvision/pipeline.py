@@ -283,6 +283,7 @@ class PitchVisionPipeline:
 
         prev_seg_id: int | None = None
         processed_wide_frames = 0
+        frames_per_segment: dict[int, int] = {}
         calib_export_t0 = _time.perf_counter()
         try:
             f_idx = 0
@@ -308,6 +309,7 @@ class PitchVisionPipeline:
                     prev_seg_id = seg_id
 
                 processed_wide_frames += 1
+                frames_per_segment[seg_id] = frames_per_segment.get(seg_id, 0) + 1
                 calib_frame = undistorter.undistort_frame(frame)
                 h_est: HomographyEstimate = self.calibrator.estimate(calib_frame)
                 entities = frame_entities_by_idx.get(f_idx, [])
@@ -388,6 +390,7 @@ class PitchVisionPipeline:
                 analytics_config=self.cfg.analytics,
                 events_config=self.cfg.events,
                 calibration_warn_threshold=self.cfg.calibration.min_coverage_warn,
+                frames_per_segment=frames_per_segment,
             )
             _, framing_warnings = classify_framing_warnings(
                 total_segments=len(segments),

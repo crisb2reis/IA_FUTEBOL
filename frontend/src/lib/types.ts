@@ -177,10 +177,13 @@ export interface CameraGateSummary {
 }
 
 export interface CalibrationCoverageBlock {
-  frames: number;
+  /** Processed frames (denominator); null when the pipeline did not record the count. */
+  frames_processed: number | null;
   valid_frames: number;
   /** Fraction in [0, 1]; null when there is no data. */
   coverage: number | null;
+  /** "ok" when coverage is computed, "sem dados" when it is null. */
+  status: "ok" | "sem dados";
 }
 
 export interface CalibrationCoverage {

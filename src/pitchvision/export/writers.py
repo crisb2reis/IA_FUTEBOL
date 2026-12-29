@@ -73,14 +73,19 @@ def _count_unique_segment_tracks(df: pd.DataFrame) -> int:
 def compute_calibration_coverage(
     df: pd.DataFrame,
     warn_threshold: float = 0.5,
+    frames_per_segment: dict[int, int] | None = None,
 ) -> dict[str, Any]:
-    """Share of frames with a valid homography, in total and per segment.
+    """Share of processed frames with a valid homography, in total and per segment.
 
-    The denominator is the set of frames that appear in ``df`` (frames with no detected
-    entity write no rows, so they are not counted). A coverage of ``None`` means there is
-    no data and must be shown as "sem dados", never as 0%.
+    ``frames_per_segment`` maps segment_id to the number of frames the pipeline processed
+    in that segment. It is the denominator: frames with no detected entity write no rows
+    in ``df``, so they can only be counted from this mapping.
+
+    When ``frames_per_segment`` is None (old analyses, or reprocessing from parquet) the
+    denominator is unknown: ``frames_processed`` and ``coverage`` are None and ``status`` is
+    "sem dados". A missing value is never reported as 0%.
     """
-    frame_valid = pd.DataFrame(columns=["segment_id", "frame_id", "valid"])
+    valid_by_segment: dict[int, int] = {}
     if not df.empty and {"segment_id", "frame_id", "homography_valid"}.issubset(df.columns):
         frame_valid = (
             df.assign(_valid=df["homography_valid"].astype(bool))
@@ -88,20 +93,42 @@ def compute_calibration_coverage(
             .any()
             .reset_index(name="valid")
         )
-
-    def _block(frames_df: pd.DataFrame) -> dict[str, Any]:
-        n_frames = int(len(frames_df))
-        n_valid = int(frames_df["valid"].sum()) if n_frames else 0
-        return {
-            "frames": n_frames,
-            "valid_frames": n_valid,
-            "coverage": round(n_valid / n_frames, 4) if n_frames else None,
+        valid_by_segment = {
+            int(seg_id): int(n)
+            for seg_id, n in frame_valid.groupby("segment_id", sort=True)["valid"].sum().items()
         }
 
-    total = _block(frame_valid)
+    def _block(n_processed: int | None, n_valid: int) -> dict[str, Any]:
+        if n_processed is None or n_processed <= 0:
+            return {
+                "frames_processed": n_processed,
+                "valid_frames": n_valid,
+                "coverage": None,
+                "status": "sem dados",
+            }
+        return {
+            "frames_processed": n_processed,
+            "valid_frames": n_valid,
+            "coverage": round(n_valid / n_processed, 4),
+            "status": "ok",
+        }
+
     segments: list[dict[str, Any]] = []
-    for seg_id, seg_df in frame_valid.groupby("segment_id", sort=True):
-        segments.append({"segment_id": int(seg_id), **_block(seg_df)})
+    if frames_per_segment is None:
+        for seg_id in sorted(valid_by_segment):
+            segments.append({"segment_id": seg_id, **_block(None, valid_by_segment[seg_id])})
+        total_valid = sum(valid_by_segment.values())
+        total = _block(None, total_valid)
+    else:
+        seg_ids = sorted(set(frames_per_segment) | set(valid_by_segment))
+        for seg_id in seg_ids:
+            n_processed = int(frames_per_segment.get(seg_id, 0))
+            n_valid = valid_by_segment.get(seg_id, 0)
+            segments.append({"segment_id": int(seg_id), **_block(n_processed, n_valid)})
+        total = _block(
+            sum(int(s["frames_processed"]) for s in segments),
+            sum(int(s["valid_frames"]) for s in segments),
+        )
 
     low = total["coverage"] is not None and total["coverage"] < warn_threshold
     return {
@@ -121,8 +148,13 @@ def compute_summary_metrics(
     analytics_config: Any | None = None,
     events_config: Any | None = None,
     calibration_warn_threshold: float = 0.5,
+    frames_per_segment: dict[int, int] | None = None,
 ) -> dict[str, Any]:
-    """Compute high-level tactical & pipeline health metrics from track records."""
+    """Compute high-level tactical & pipeline health metrics from track records.
+
+    ``frames_per_segment`` is the processed-frame count per segment (calibration coverage
+    denominator). Omit it when unknown; coverage is then reported as "sem dados".
+    """
     if not records:
         return {
             "total_segments": total_segments,
@@ -139,7 +171,7 @@ def compute_summary_metrics(
             "ball_detection_rate": 0.0,
             "homography_valid_rate": 0.0,
             "calibration_coverage": compute_calibration_coverage(
-                pd.DataFrame(), calibration_warn_threshold
+                pd.DataFrame(), calibration_warn_threshold, frames_per_segment
             ),
             "team_possession_proxy_pct": None,
         }
@@ -194,7 +226,9 @@ def compute_summary_metrics(
         ),
         "ball_detection_rate": round(ball_rate, 4),
         "homography_valid_rate": round(h_rate, 4),
-        "calibration_coverage": compute_calibration_coverage(df, calibration_warn_threshold),
+        "calibration_coverage": compute_calibration_coverage(
+            df, calibration_warn_threshold, frames_per_segment
+        ),
         "team_possession_proxy_pct": possession_proxy,
     }
     if analytics_config is not None:

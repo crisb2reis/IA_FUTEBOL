@@ -64,6 +64,12 @@ npm run dev
 ```
 Acesse `http://localhost:3000` para colar links do YouTube, definir o trecho e acompanhar a análise tática com player de vídeo H.264 e tabela de rastreamento.
 
+## Cobertura de calibração
+
+O resumo (`summary.json`) traz `calibration_coverage`: fração dos quadros processados em trechos de plano amplo que têm homografia válida, no total e por segmento. O denominador é a contagem de quadros processados por segmento, não apenas os quadros com entidades detectadas. Análises antigas, ou reprocessadas a partir do parquet, não têm essa contagem e exibem cobertura "sem dados" (nunca 0%).
+
+O limite de aviso `calibration.min_coverage_warn` (padrão `0.5`) é um valor inicial configurável, sem validação empírica. Ajuste-o com base em análises reais antes de tratá-lo como referência.
+
 ## Testes
 
 ```bash
