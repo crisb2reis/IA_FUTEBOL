@@ -21,7 +21,7 @@ export interface TrechoTeamRow {
   label: string;
   /** "62,3%" or "sem dados". */
   possession: string;
-  /** "12 certos de 15" or "sem dados" when the backend sent no pass summary. */
+  /** "12 certos de 15", "sem passes" when the team had none, or "sem dados" when the backend sent no pass summary. */
   passes: string;
   /** "75,0%" or "sem dados". */
   passAccuracy: string;
@@ -33,6 +33,13 @@ export interface TrechoTeamRow {
 export function formatPercent(pct: number | null | undefined): string {
   if (pct === null || pct === undefined || !Number.isFinite(pct)) return "sem dados";
   return `${pct.toFixed(1).replace(".", ",")}%`;
+}
+
+/** "12 certos de 15"; "sem passes" when the team had none; "sem dados" when the backend sent no summary. */
+export function formatPasses(pass: { completed: number; total: number } | null | undefined): string {
+  if (!pass) return "sem dados";
+  if (pass.total <= 0) return "sem passes";
+  return `${pass.completed} certos de ${pass.total}`;
 }
 
 export function trechoRows(summary: JobSummary): TrechoTeamRow[] {
@@ -51,8 +58,8 @@ export function trechoRows(summary: JobSummary): TrechoTeamRow[] {
       teamId,
       label: teamLabel(teamId),
       possession: formatPercent(possession ? possession[`team_${teamId}`] : null),
-      passes: pass ? `${pass.completed} certos de ${pass.total}` : "sem dados",
-      passAccuracy: pass ? formatAccuracy(pass.accuracy_pct) : "sem dados",
+      passes: formatPasses(pass),
+      passAccuracy: pass && pass.total > 0 ? formatAccuracy(pass.accuracy_pct) : "sem dados",
       maxSpeed: formatKmh(peak),
     };
   });
