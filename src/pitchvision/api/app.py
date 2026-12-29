@@ -15,8 +15,11 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from pitchvision.api.jobs import (
+    MAX_POSITION_POINTS,
     JobManager,
     JobRunner,
+    PositionsDataUnavailable,
+    PositionsLimitExceeded,
     load_position_points,
     summarize_tracks_parquet,
 )
@@ -276,7 +279,27 @@ def create_app(
         parquet_path = manager.get_job_file(job_id, "tracks.parquet")
         if parquet_path is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dados de tracking não disponíveis.")
-        points = load_position_points(parquet_path, start_s=start_s, end_s=end_s, stride=stride)
+        try:
+            points = load_position_points(
+                parquet_path,
+                start_s=start_s,
+                end_s=end_s,
+                stride=stride,
+                max_points=MAX_POSITION_POINTS,
+            )
+        except PositionsDataUnavailable as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Dados de posição indisponíveis; reprocesse a análise.",
+            ) from exc
+        except PositionsLimitExceeded as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    f"O recorte traria {exc.total} pontos, acima do limite de {exc.limit} por requisição. "
+                    "Use start_s/end_s para reduzir o intervalo ou um stride maior."
+                ),
+            ) from exc
         return PositionsResponse(
             job_id=job_id,
             stride=stride,

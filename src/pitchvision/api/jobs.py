@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Literal
 
 import pandas as pd
+import pyarrow.parquet as pq
 
 from pitchvision.api.schemas import (
     CreateJobRequest,
@@ -34,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 StatusCallback = Callable[[JobStatus, str], None]
 JobRunner = Callable[[JobRecord, Path, StatusCallback], PipelineResult]
+
+# Maximum pontos de posição devolvidos numa única resposta da API de posições.
+MAX_POSITION_POINTS = 50_000
 
 _CONFIG_MAP = {
     "default": Path("configs/default.yaml"),
@@ -130,36 +134,65 @@ def summarize_tracks_parquet(parquet_path: Path) -> list[TrackAggregateRow]:
     return rows
 
 
+class PositionsDataUnavailable(RuntimeError):
+    """tracks.parquet foi gerado por uma versão sem as colunas de posição."""
+
+
+class PositionsLimitExceeded(ValueError):
+    """O recorte pedido teria mais pontos do que o limite aceito por requisição."""
+
+    def __init__(self, total: int, limit: int) -> None:
+        super().__init__(f"{total} pontos excederiam o limite de {limit}")
+        self.total = total
+        self.limit = limit
+
+
+_POSITION_COLUMNS = ["frame_id", "timestamp_s", "track_id", "role", "team_id", "x_2d", "y_2d", "in_bounds"]
+
+
 def load_position_points(
     parquet_path: Path,
     start_s: float | None = None,
     end_s: float | None = None,
     stride: int = 1,
+    max_points: int | None = MAX_POSITION_POINTS,
 ) -> list[PositionPoint]:
     """Per-frame projected positions from tracks.parquet.
 
     Rows without a valid 2D projection are dropped, never converted to zero.
     ``stride`` keeps one frame every ``stride`` frame ids (1 keeps all frames).
+    The time window is pushed down to the parquet reader. If the result would
+    exceed ``max_points`` (None disables the check), PositionsLimitExceeded is
+    raised instead of returning a silently truncated list.
     """
     if stride < 1:
         raise ValueError("stride deve ser >= 1")
     if not parquet_path.exists():
         return []
 
-    df = pd.read_parquet(
-        parquet_path,
-        columns=["frame_id", "timestamp_s", "track_id", "role", "team_id", "x_2d", "y_2d", "in_bounds"],
-    )
+    available = set(pq.read_schema(parquet_path).names)
+    if not set(_POSITION_COLUMNS).issubset(available):
+        raise PositionsDataUnavailable(
+            f"tracks.parquet sem colunas de posição: {sorted(set(_POSITION_COLUMNS) - available)}"
+        )
+
+    filters: list[tuple[str, str, float]] = []
+    if start_s is not None:
+        filters.append(("timestamp_s", ">=", float(start_s)))
+    if end_s is not None:
+        filters.append(("timestamp_s", "<=", float(end_s)))
+
+    df = pd.read_parquet(parquet_path, columns=_POSITION_COLUMNS, filters=filters or None)
     if df.empty:
         return []
 
     df = df.dropna(subset=["x_2d", "y_2d"])
-    if start_s is not None:
-        df = df[df["timestamp_s"] >= start_s]
-    if end_s is not None:
-        df = df[df["timestamp_s"] <= end_s]
     if stride > 1:
         df = df[df["frame_id"] % stride == 0]
+
+    total = len(df)
+    if max_points is not None and total > max_points:
+        raise PositionsLimitExceeded(total, max_points)
 
     df = df.sort_values(["frame_id", "track_id"])
     return [

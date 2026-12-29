@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -206,3 +207,125 @@ def test_load_position_points_filters_window_stride_and_nulls(tmp_path: Path) ->
         load_position_points(parquet_path, stride=0)
 
     assert load_position_points(tmp_path / "missing.parquet") == []
+
+
+def _position_records(frame_ids: list[int]) -> list[TrackRecord]:
+    return [
+        TrackRecord(
+            segment_id=0,
+            frame_id=frame_id,
+            timestamp_s=round(frame_id * 0.5, 4),
+            track_id=1,
+            role="player",
+            team_id=0,
+            confidence=0.9,
+            is_interpolated=False,
+            x1=0.0,
+            y1=0.0,
+            x2=1.0,
+            y2=1.0,
+            x_2d=float(frame_id),
+            y_2d=10.0,
+            homography_valid=True,
+            in_bounds=True,
+        )
+        for frame_id in frame_ids
+    ]
+
+
+def test_load_position_points_window_matches_in_memory_filter(tmp_path: Path) -> None:
+    from pitchvision.api.jobs import load_position_points
+
+    parquet_path = write_tracks_parquet(_position_records(list(range(20))), tmp_path / "tracks.parquet")
+    everything = load_position_points(parquet_path)
+    assert len(everything) == 20
+
+    for start_s, end_s in [(0.0, 9.5), (2.0, 4.0), (4.5, None), (None, 1.0), (3.0, 3.0)]:
+        expected = [
+            p.frame_id
+            for p in everything
+            if (start_s is None or p.timestamp_s >= start_s) and (end_s is None or p.timestamp_s <= end_s)
+        ]
+        got = [p.frame_id for p in load_position_points(parquet_path, start_s=start_s, end_s=end_s)]
+        assert got == expected, (start_s, end_s)
+
+
+def test_load_position_points_refuses_result_above_limit(tmp_path: Path) -> None:
+    from pitchvision.api.jobs import PositionsLimitExceeded, load_position_points
+
+    parquet_path = write_tracks_parquet(_position_records(list(range(10))), tmp_path / "tracks.parquet")
+
+    with pytest.raises(PositionsLimitExceeded) as excinfo:
+        load_position_points(parquet_path, max_points=5)
+    assert excinfo.value.total == 10
+    assert excinfo.value.limit == 5
+
+    # Exactly at the limit is accepted, and a narrower window fits under it.
+    assert len(load_position_points(parquet_path, max_points=10)) == 10
+    assert len(load_position_points(parquet_path, start_s=0.0, end_s=1.0, max_points=5)) == 3
+
+
+def _write_completed_job(work_dir: Path, job_id: str, parquet_df: pd.DataFrame | None) -> None:
+    from pitchvision.api.schemas import JobRecord
+
+    job_dir = work_dir / job_id
+    job_dir.mkdir(parents=True)
+    now = "2026-01-01T00:00:00+00:00"
+    job = JobRecord(
+        id=job_id,
+        youtube_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        video_id="dQw4w9WgXcQ",
+        source="youtube",
+        start_time="00:00:10",
+        duration_s=12,
+        preset="default",
+        device="cpu",
+        render_video=False,
+        status="completed",
+        stage_message="ok",
+        created_at=now,
+        updated_at=now,
+        completed_at=now,
+    )
+    (job_dir / "job.json").write_text(job.model_dump_json(), encoding="utf-8")
+    if parquet_df is not None:
+        parquet_df.to_parquet(job_dir / "tracks.parquet")
+
+
+def test_positions_endpoint_returns_422_above_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import pitchvision.api.app as app_module
+
+    _write_completed_job(tmp_path, "job-limite", None)
+    write_tracks_parquet(_position_records(list(range(6))), tmp_path / "job-limite" / "tracks.parquet")
+    monkeypatch.setattr(app_module, "MAX_POSITION_POINTS", 4)
+
+    with TestClient(create_app(work_dir=tmp_path)) as client:
+        resp = client.get("/api/jobs/job-limite/positions")
+        assert resp.status_code == 422
+        detail = resp.json()["detail"]
+        assert "6 pontos" in detail
+        assert "start_s/end_s" in detail
+        assert "stride" in detail
+
+        windowed = client.get("/api/jobs/job-limite/positions?start_s=0&end_s=1.0")
+        assert windowed.status_code == 200
+        assert windowed.json()["total_points"] == 3
+
+
+def test_positions_endpoint_returns_409_for_legacy_parquet(tmp_path: Path) -> None:
+    legacy = pd.DataFrame(
+        {
+            "frame_id": [0, 1],
+            "timestamp_s": [0.0, 0.5],
+            "track_id": [1, 1],
+            "role": ["player", "player"],
+            "team_id": [0, 0],
+            "confidence": [0.9, 0.9],
+        }
+    )
+    _write_completed_job(tmp_path, "job-antigo", legacy)
+
+    with TestClient(create_app(work_dir=tmp_path)) as client:
+        resp = client.get("/api/jobs/job-antigo/positions")
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == "Dados de posição indisponíveis; reprocesse a análise."
