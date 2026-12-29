@@ -1,8 +1,10 @@
-"""Optional helper to download specialized football detection/keypoint weights.
+"""Helper para baixar um arquivo de pesos de um repositório do Hugging Face Hub.
 
-By default, PitchVision runs out-of-the-box with standard Ultralytics YOLO weights (`yolo11n.pt`).
-When you want dedicated football classes (player, goalkeeper, referee, ball) or pitch keypoints,
-you can fetch weights from Hugging Face Hub or Roboflow using this script.
+O projeto não baixa pesos sozinho. O padrão de configs/default.yaml é
+weights/footballdetm2.pt, que não vem no repositório: coloque o arquivo nesse caminho ou
+aponte detection.model_path para outro arquivo. Este script só baixa o que for pedido com
+--hf-repo e --filename, para --dest (padrão weights/). Ele não baixa pesos de keypoints do
+campo (calibration.keypoints_model_path).
 """
 
 from __future__ import annotations
