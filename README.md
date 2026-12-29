@@ -80,6 +80,12 @@ A velocidade é estimada a partir da posição do jogador no campo, em metros (`
 - **Conversão:** `km/h = m/s × 3,6`. Assim, o limiar de sprint de 7,0 m/s equivale a 25,2 km/h e o limite de descarte de 12,5 m/s equivale a 45 km/h.
 - **Quadros sem homografia:** quadros sem homografia válida não têm `x_2d`/`y_2d` e são removidos antes do cálculo (`_valid_projected_players`). Eles são pulados, não tratados como velocidade zero. Por isso, o passo entre dois quadros válidos usa o `Δt` real e só é contado se `Δt <= max_step_gap_s`.
 
+## Cobertura de calibração
+
+O resumo (`summary.json`) traz `calibration_coverage`: fração dos quadros processados em trechos de plano amplo que têm homografia válida, no total e por segmento. O denominador é a contagem de quadros processados por segmento, não apenas os quadros com entidades detectadas. Análises antigas, ou reprocessadas a partir do parquet, não têm essa contagem e exibem cobertura "sem dados" (nunca 0%).
+
+O limite de aviso `calibration.min_coverage_warn` (padrão `0.5`) é um valor inicial configurável, sem validação empírica. Ajuste-o com base em análises reais antes de tratá-lo como referência.
+
 ## Testes
 
 ```bash

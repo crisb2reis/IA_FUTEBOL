@@ -130,6 +130,10 @@ class CalibrationConfig(BaseModel):
     lens_dist_coeffs: list[float] | None = None
     lens_alpha: float = Field(default=0.0, ge=0.0, le=1.0)
     manual_anchors: list[AnchorPointConfig] | None = None
+    # Abaixo deste valor (fração de quadros processados com homografia válida) o minimapa é
+    # sinalizado como possivelmente incompleto. 0.5 é um valor INICIAL configurável, sem
+    # validação empírica: calibrar com análises reais antes de tratá-lo como referência.
+    min_coverage_warn: float = Field(default=0.5, ge=0.0, le=1.0)
 
 
 class AnalyticsConfig(BaseModel):

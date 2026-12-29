@@ -176,6 +176,23 @@ export interface CameraGateSummary {
   warnings: string[];
 }
 
+export interface CalibrationCoverageBlock {
+  /** Processed frames (denominator); null when the pipeline did not record the count. */
+  frames_processed: number | null;
+  valid_frames: number;
+  /** Fraction in [0, 1]; null when there is no data. */
+  coverage: number | null;
+  /** "ok" when coverage is computed, "sem dados" when it is null. */
+  status: "ok" | "sem dados";
+}
+
+export interface CalibrationCoverage {
+  total: CalibrationCoverageBlock;
+  segments: (CalibrationCoverageBlock & { segment_id: number })[];
+  warn_threshold: number;
+  low: boolean;
+}
+
 export interface JobSummary {
   total_segments: number;
   wide_shot_segments: number;
@@ -190,6 +207,7 @@ export interface JobSummary {
   team_1_tracks?: number;
   ball_detection_rate: number;
   homography_valid_rate: number;
+  calibration_coverage?: CalibrationCoverage;
   team_possession_proxy_pct: PossessionProxy | null;
   telemetry?: TelemetrySummary;
   analytics?: AnalyticsSummary;
